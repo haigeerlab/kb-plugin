@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Check the shared metadata of both plugin hosts."""
+"""Check the shared metadata across all plugin hosts."""
 
 import json
 from pathlib import Path
@@ -8,6 +8,18 @@ import sys
 
 
 ROOT = Path(__file__).resolve().parents[1]
+ANTIGRAVITY_ALLOWED_FIELDS = frozenset({
+    "name",
+    "displayName",
+    "version",
+    "description",
+    "author",
+    "homepage",
+    "repository",
+    "logo",
+    "suggestedPrompts",
+    "disabled",
+})
 
 
 def load(relative):
@@ -60,6 +72,10 @@ def check():
     marketplace = load(".claude-plugin/marketplace.json")
     claude = load("plugins/kb/.claude-plugin/plugin.json")
     codex = load("plugins/kb/.codex-plugin/plugin.json")
+    antigravity = load("plugins/kb/.antigravity-plugin/plugin.json")
+    unknown = sorted(set(antigravity) - ANTIGRAVITY_ALLOWED_FIELDS)
+    if unknown:
+        raise ValueError(f"Antigravity 清单包含未知顶层字段：{', '.join(unknown)}")
     if marketplace.get("name") != "kb-marketplace":
         raise ValueError("市场名称必须为 kb-marketplace")
     plugins = marketplace.get("plugins")
@@ -68,13 +84,13 @@ def check():
     entry = plugins[0]
     if entry.get("source") != "./plugins/kb":
         raise ValueError("市场清单的插件 source 必须为 ./plugins/kb")
-    manifests = (entry, claude, codex)
+    manifests = (entry, claude, codex, antigravity)
     if any(manifest.get("name") != "kb" for manifest in manifests):
-        raise ValueError("三份清单的插件名称必须一致且为 kb")
+        raise ValueError("四份清单的插件名称必须一致且为 kb")
     for key, label in (("version", "版本"), ("description", "描述")):
         values = [manifest.get(key) for manifest in manifests]
         if any(not isinstance(value, str) or not value for value in values) or len(set(values)) != 1:
-            raise ValueError(f"三份清单的{label}必须是非空字符串且完全一致")
+            raise ValueError(f"四份清单的{label}必须是非空字符串且完全一致")
     if marketplace.get("description") != entry["description"]:
         raise ValueError("市场描述与插件描述必须完全一致")
     skills = codex.get("skills")

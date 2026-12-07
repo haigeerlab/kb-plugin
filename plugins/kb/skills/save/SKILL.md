@@ -17,9 +17,56 @@ description: 用户刚解决了一个问题、做了一个技术决策或学到�
 
 ```bash
 ROOT="${CLAUDE_PLUGIN_ROOT}"
-[ -n "$ROOT" ] || ROOT="${PLUGIN_ROOT:-}"
+if [ -z "$ROOT" ] && [ -n "${PLUGIN_ROOT:-}" ] && [ -f "${PLUGIN_ROOT}/scripts/kb.py" ]; then
+  ROOT="${PLUGIN_ROOT}"
+fi
 WHY="宿主没有把插件根目录代入命令，环境里也没有 CLAUDE_PLUGIN_ROOT 或 PLUGIN_ROOT"
-if [ -z "$ROOT" ]; then
+AGY_DISABLED=0
+AGY_CHECKED=0
+_query_agy_kb() {
+  AGY_CHECKED=1
+  if ! command -v agy >/dev/null 2>&1; then
+    WHY="${WHY}；也没有 agy 可查询"
+  else
+    LIST="$(agy plugin list --json 2>/dev/null)"; RC=$?
+    ROOT="$(printf '%s' "$LIST" | python3 -c '
+import json, sys
+try:
+    plugins = json.load(sys.stdin)
+except (TypeError, ValueError):
+    sys.exit(3)
+if not isinstance(plugins, list):
+    sys.exit(3)
+for plugin in plugins:
+    if isinstance(plugin, dict) and plugin.get("name") == "kb":
+        if plugin.get("enabled") is False:
+            sys.exit(5)
+        path = plugin.get("path")
+        if plugin.get("enabled") and isinstance(path, str) and path:
+            print(path)
+            sys.exit(0)
+sys.exit(4)
+')"
+    case $? in
+      0) ;;
+      4) WHY="${WHY}；agy plugin list 没有列出已启用且带路径的 kb" ;;
+      5) WHY="${WHY}；agy 中 kb 已禁用"; AGY_DISABLED=1 ;;
+      *) WHY="${WHY}；agy plugin list 查询失败（退出码 ${RC}）或输出无法解析" ;;
+    esac
+  fi
+  if [ -z "$ROOT" ] && [ "$AGY_DISABLED" -eq 0 ]; then
+    AGY_DEFAULT="${HOME:-}/.gemini/config/plugins/kb"
+    if [ -n "${HOME:-}" ] && [ -f "$AGY_DEFAULT/scripts/kb.py" ]; then
+      ROOT="$AGY_DEFAULT"
+    else
+      WHY="${WHY}；也未找到 ~/.gemini/config/plugins/kb/scripts/kb.py"
+    fi
+  fi
+}
+if [ -z "$ROOT" ] && [ -n "${ANTIGRAVITY_CONVERSATION_ID:-}${ANTIGRAVITY_LS_ADDRESS:-}" ]; then
+  _query_agy_kb
+fi
+if [ -z "$ROOT" ] && [ "$AGY_DISABLED" -eq 0 ]; then
   if ! command -v codex >/dev/null 2>&1; then
     WHY="${WHY}；也没有 codex 可查询"
   else
@@ -45,6 +92,9 @@ sys.exit(4)
       *) WHY="${WHY}；codex plugin list 查询失败（退出码 ${RC}）或输出无法解析" ;;
     esac
   fi
+fi
+if [ -z "$ROOT" ] && [ "$AGY_CHECKED" -eq 0 ] && [ "$AGY_DISABLED" -eq 0 ]; then
+  _query_agy_kb
 fi
 [ -n "$ROOT" ] || { echo "kb 无法定位插件根目录：${WHY}。这是定位失败，不代表插件未安装。" >&2; exit 2; }
 [ -d "$ROOT" ] || { echo "kb 插件根目录不存在：${ROOT}（插件可能刚更新或被移除，重开会话后再试）。" >&2; exit 2; }
@@ -122,7 +172,7 @@ project: proj-xxx
 ……
 ```
 
-- `host`：在 Claude Code 里写 `claude-code`，在 Codex 里写 `codex`。`project` 只在有项目代号时写，没有就删掉这一行。frontmatter 里**不要写行内注释**，解析器会把注释当成值。
+- `host`：在 Claude Code 里写 `claude-code`，在 Codex 里写 `codex`，在 Antigravity 等其他宿主里写 `unknown`（当前知识库契约仅允许这三项）。`project` 只在有项目代号时写，没有就删掉这一行。frontmatter 里**不要写行内注释**，解析器会把注释当成值。
 - 这是后面页面引用的"原文"：页面里要写的每个数字、日期、版本号、引用，都必须在这里**逐字**出现，否则 preview 会报 `evidence`。
 - 是整理过的摘录，不是会话全文；只写和这条经验有关的内容。
 - 遵守 SCHEMA 的敏感内容禁写项：项目用代号，不写客户名、内部域名和地址、密钥、业务数据。

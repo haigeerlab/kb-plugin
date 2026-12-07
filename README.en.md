@@ -22,8 +22,16 @@ codex plugin marketplace add /absolute/path/kb-plugin
 codex plugin add kb@kb-marketplace
 ```
 
-After installing, open a new session and run or trigger the doctor skill. Both hosts share `plugins/kb/skills/` and `plugins/kb/scripts/`.
-The commands above passed on both hosts on this machine (2026-11-19). The automated tests do not run them.
+Antigravity (AGY):
+
+```bash
+agy plugin install /absolute/path/kb-plugin/plugins/kb
+```
+
+(Or link/copy `plugins/kb` into `~/.gemini/config/plugins/kb`; the manifest lives at `plugins/kb/.antigravity-plugin/plugin.json`.)
+
+After installing, open a new session and run or trigger the doctor skill. All three hosts share `plugins/kb/skills/` and `plugins/kb/scripts/`.
+The Claude Code and Codex commands passed on both hosts on this machine (2026-11-19). The automated tests do not run them.
 
 ### After updating the plugin
 
@@ -35,6 +43,7 @@ The commands above passed on both hosts on this machine (2026-11-19). The automa
   ```
 
   `codex plugin marketplace upgrade` only refreshes Git-based marketplaces. It has no effect on local directory marketplaces.
+- **Antigravity (AGY)**: Local installation copies the plugin to `~/.gemini/config/plugins/kb`. After changing a skill, run `agy plugin install /absolute/path/kb-plugin/plugins/kb` again (or open a new session if linked).
 
 ## Command list
 
@@ -235,7 +244,7 @@ preview and apply both support `--json`, with the same fields as save. Compile e
 
 ## Auto-queue candidates when a session ends
 
-The hook is configured in `plugins/kb/hooks/hooks.json` and is **enabled** (2026-11-19). It is used only for Claude Code. Codex does not collect. SessionEnd fires for every end reason. Verified: `claude -p` fires on exit (reason=other), and entering `/clear` in an interactive session fires it too (reason=clear). Whether archiving or closing a session tab in the desktop app fires it has not been verified separately.
+The hook is configured in `plugins/kb/hooks/hooks.json` and is **enabled** (2026-11-19). It is used only for Claude Code. Codex does not collect, and Antigravity (AGY) currently has no `SessionEnd` lifecycle event, so v1 does not register a plugin-root `hooks.json` and silently skips automatic session capture (matching the Codex strategy; the cross-host `plugins/kb/hooks/hooks.json` remains Claude Code only). SessionEnd fires for every end reason. Verified: `claude -p` fires on exit (reason=other), and entering `/clear` in an interactive session fires it too (reason=clear). Whether archiving or closing a session tab in the desktop app fires it has not been verified separately.
 
 Collection records only the session ID, the transcript path, the working directory, and the end reason in the local candidate queue. It uses the queue's short hash, time, and processing status. **It does not record session content.** The script only reads the transcript to count messages. It does not excerpt content, call a model, access the network, write to the vault, or modify configuration. The next `/kb:compile` lets you choose which candidates to process.
 
@@ -377,6 +386,12 @@ Codex:
 ```bash
 codex plugin remove kb@kb-marketplace
 codex plugin marketplace remove kb-marketplace
+```
+
+Antigravity (AGY):
+
+```bash
+agy plugin uninstall kb
 ```
 
 Open a new session after uninstalling. Host uninstall does not delete the vault. It also does not delete `~/.config/kb/config.json` (or the file specified by `KB_CONFIG`). If you no longer need it, you can delete the configuration file yourself. Keep the vault as needed.
