@@ -429,8 +429,9 @@ class CaptureManifestTests(unittest.TestCase):
         self.env = dict(os.environ, KB_CONFIG=str(self.base / 'config.json'), KB_STATE_DIR=str(self.base / 'state'),
                         KB_DELEGATE_DIR=str(self.base / 'delegate-empty'))
         for relative in ('.claude-plugin/marketplace.json', 'plugins/kb/.claude-plugin/plugin.json',
-                         'plugins/kb/.codex-plugin/plugin.json', 'plugins/kb/interface.json',
-                         'plugins/kb/skills/ask/SKILL.md', 'plugins/kb/scripts/kb.py', 'scripts/check-manifests.py'):
+                         'plugins/kb/.codex-plugin/plugin.json', 'plugins/kb/.antigravity-plugin/plugin.json',
+                         'plugins/kb/interface.json', 'plugins/kb/skills/ask/SKILL.md',
+                         'plugins/kb/scripts/kb.py', 'scripts/check-manifests.py'):
             target = self.copy / relative
             target.parent.mkdir(parents=True, exist_ok=True)
             shutil.copyfile(ROOT / relative, target)

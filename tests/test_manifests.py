@@ -13,6 +13,7 @@ MANIFESTS = (
     ".claude-plugin/marketplace.json",
     "plugins/kb/.claude-plugin/plugin.json",
     "plugins/kb/.codex-plugin/plugin.json",
+    "plugins/kb/.antigravity-plugin/plugin.json",
 )
 
 
@@ -65,15 +66,23 @@ class ManifestTests(unittest.TestCase):
                 self.mutate(relative, "version", "0.1.0")
 
     def test_changed_name_and_description_fail(self):
-        for key, value, reason in (("name", "other", "名称"), ("description", "描述已改变。", "描述")):
-            with self.subTest(key=key):
-                path = self.copy / MANIFESTS[1]
-                original = path.read_bytes()
-                self.mutate(MANIFESTS[1], key, value)
-                result = self.run_check(self.copy)
-                self.assertEqual(result.returncode, 1, result)
-                self.assertIn(reason, result.stdout + result.stderr)
-                path.write_bytes(original)
+        for relative in MANIFESTS[1:]:
+            for key, value, reason in (("name", "other", "名称"), ("description", "描述已改变。", "描述")):
+                with self.subTest(relative=relative, key=key):
+                    path = self.copy / relative
+                    original = path.read_bytes()
+                    self.mutate(relative, key, value)
+                    result = self.run_check(self.copy)
+                    self.assertEqual(result.returncode, 1, result)
+                    self.assertIn(reason, result.stdout + result.stderr)
+                    path.write_bytes(original)
+
+    def test_antigravity_manifest_rejects_unknown_top_level_fields(self):
+        self.mutate("plugins/kb/.antigravity-plugin/plugin.json", "skills", "./skills/")
+        result = self.run_check(self.copy)
+        self.assertEqual(result.returncode, 1, result)
+        self.assertIn("未知顶层字段", result.stderr)
+        self.assertIn("skills", result.stderr)
 
     def test_missing_skills_directory_fails(self):
         shutil.rmtree(self.copy / "plugins/kb/skills")

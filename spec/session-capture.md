@@ -99,3 +99,4 @@ README.md
 
 - 2026-11-19 初稿。
 - 2026-11-26 Codex 触发的 SessionEnd（transcript_path 为 null，且带 hook_event_name=SessionEnd 和字符串 session_id）安静跳过，不记日志、不进队列；真正采集 Codex 会话不在本次范围。
+- 2026-12-08 Antigravity（AGY）无 `SessionEnd` 生命周期事件，第一版不注册根级 `hooks.json`，自动会话采集静默跳过（与 Codex 策略一致），`plugins/kb/hooks/hooks.json` 仅供 Claude Code 使用。

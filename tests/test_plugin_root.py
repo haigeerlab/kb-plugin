@@ -26,19 +26,36 @@ class PluginRootTests(unittest.TestCase):
         self.bin.mkdir()
         self.first = self.base / "Claude 插件"
         self.second = self.base / "Codex 插件"
+        self.third = self.base / "AGY 插件"
+        self.home = self.base / "home"
         self.first.mkdir()
         self.second.mkdir()
-        self.env = dict(os.environ, KB_CONFIG=str(self.base / "config.json"))
+        self.third.mkdir()
+        self.home.mkdir()
+        self.env = dict(os.environ, KB_CONFIG=str(self.base / "config.json"), HOME=str(self.home))
         self.env.pop("CLAUDE_PLUGIN_ROOT", None)
         self.env.pop("PLUGIN_ROOT", None)
+        self.env.pop("ANTIGRAVITY_CONVERSATION_ID", None)
+        self.env.pop("ANTIGRAVITY_LS_ADDRESS", None)
         self.env["PATH"] = str(self.bin) + os.pathsep + self.env.get("PATH", "")
         self.fake_codex({"installed": []})
+        self.fake_agy([])
 
     def fake_codex(self, data, exit_code=0):
         script = self.bin / "codex"
         script.write_text(
             f"#!{sys.executable}\nimport json, sys\n"
             "assert sys.argv[1:] == ['plugin', 'list', '--available', '--json']\n"
+            f"print({json.dumps(data, ensure_ascii=False)!r})\n"
+            f"sys.exit({exit_code})\n", encoding="utf-8",
+        )
+        script.chmod(0o755)
+
+    def fake_agy(self, data, exit_code=0):
+        script = self.bin / "agy"
+        script.write_text(
+            f"#!{sys.executable}\nimport json, sys\n"
+            "assert sys.argv[1:] == ['plugin', 'list', '--json']\n"
             f"print({json.dumps(data, ensure_ascii=False)!r})\n"
             f"sys.exit({exit_code})\n", encoding="utf-8",
         )
@@ -60,10 +77,19 @@ class PluginRootTests(unittest.TestCase):
         self.assertEqual(result.stdout.strip(), str(self.first))
 
     def test_plugin_root_fallback(self):
+        (self.second / "scripts").mkdir(parents=True)
+        (self.second / "scripts/kb.py").write_text("", encoding="utf-8")
         self.env.update(CLAUDE_PLUGIN_ROOT="", PLUGIN_ROOT=str(self.second))
         result = self.locate()
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertEqual(result.stdout.strip(), str(self.second))
+
+    def test_foreign_plugin_root_env_is_ignored(self):
+        self.fake_agy([{"name": "kb", "enabled": True, "path": str(self.third)}])
+        self.env.update(PLUGIN_ROOT=str(self.first), ANTIGRAVITY_CONVERSATION_ID="conv-1")
+        result = self.locate()
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(result.stdout.strip(), str(self.third))
 
     def test_fake_codex_selects_installed_enabled_kb(self):
         self.fake_codex({"installed": [
@@ -86,10 +112,67 @@ class PluginRootTests(unittest.TestCase):
 
     def test_no_codex_executable_fails(self):
         (self.bin / "codex").unlink()
+        (self.bin / "agy").unlink()
         self.env["PATH"] = str(self.bin)
         result = self.locate()
         self.assertEqual(result.returncode, 2)
         self.assertIn("也没有 codex 可查询", result.stderr)
+        self.assertIn("也没有 agy 可查询", result.stderr)
+
+    def test_fake_agy_selects_enabled_kb(self):
+        self.fake_agy([
+            {"name": "other", "enabled": True, "path": str(self.first)},
+            "invalid",
+            {"name": "kb", "enabled": True, "path": str(self.third)},
+        ])
+        result = self.locate()
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(result.stdout.strip(), str(self.third))
+
+    def test_fake_agy_disabled_kb_does_not_fallback_to_home(self):
+        fallback = self.home / ".gemini/config/plugins/kb"
+        (fallback / "scripts").mkdir(parents=True)
+        (fallback / "scripts/kb.py").write_text("", encoding="utf-8")
+        self.fake_agy([{"name": "kb", "enabled": False, "path": str(fallback)}])
+        result = self.locate()
+        self.assertEqual(result.returncode, 2)
+        self.assertIn("agy 中 kb 已禁用", result.stderr)
+
+    def test_malformed_agy_output_falls_back_to_home_or_fails(self):
+        script = self.bin / "agy"
+        script.write_text("#!/bin/sh\nprintf '%s' '{broken'\nexit 1\n", encoding="utf-8")
+        script.chmod(0o755)
+        result = self.locate()
+        self.assertEqual(result.returncode, 2)
+        self.assertIn("agy plugin list 查询失败", result.stderr)
+
+    def test_agy_default_home_fallback_when_agy_missing(self):
+        (self.bin / "codex").unlink()
+        (self.bin / "agy").unlink()
+        self.env["PATH"] = str(self.bin)
+        fallback = self.home / ".gemini/config/plugins/kb"
+        (fallback / "scripts").mkdir(parents=True)
+        (fallback / "scripts/kb.py").write_text("", encoding="utf-8")
+        result = self.locate()
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(result.stdout.strip(), str(fallback))
+
+    def test_agy_session_prefers_agy_over_codex(self):
+        self.fake_codex({"installed": [
+            {"name": "kb", "installed": True, "enabled": True, "source": {"path": str(self.second)}},
+        ]})
+        self.fake_agy([
+            {"name": "kb", "enabled": True, "path": str(self.third)},
+        ])
+        self.env["ANTIGRAVITY_CONVERSATION_ID"] = "conv-1"
+        result = self.locate()
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(result.stdout.strip(), str(self.third))
+
+        self.env.pop("ANTIGRAVITY_CONVERSATION_ID", None)
+        result_codex = self.locate()
+        self.assertEqual(result_codex.returncode, 0, result_codex.stderr)
+        self.assertEqual(result_codex.stdout.strip(), str(self.second))
 
     def test_malformed_codex_output_fails(self):
         script = self.bin / "codex"

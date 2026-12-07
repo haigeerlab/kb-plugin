@@ -26,8 +26,16 @@ codex plugin marketplace add /绝对路径/kb-plugin
 codex plugin add kb@kb-marketplace
 ```
 
-安装后打开新会话，运行或触发 doctor skill。两个宿主共用 `plugins/kb/skills/` 与 `plugins/kb/scripts/`。
-以上命令已在本机两个宿主实测通过（2026-11-19）；自动测试不会执行它们。
+Antigravity（AGY）：
+
+```bash
+agy plugin install /绝对路径/kb-plugin/plugins/kb
+```
+
+（或将 `plugins/kb` 链接/复制到 `~/.gemini/config/plugins/kb`，清单位于 `plugins/kb/.antigravity-plugin/plugin.json`。）
+
+安装后打开新会话，运行或触发 doctor skill。三个宿主共用 `plugins/kb/skills/` 与 `plugins/kb/scripts/`。
+Claude Code 与 Codex 的命令已在本机两个宿主实测通过（2026-11-19）；自动测试不会执行它们。
 
 ### 更新插件后
 
@@ -39,6 +47,7 @@ codex plugin add kb@kb-marketplace
   ```
 
   `codex plugin marketplace upgrade` 只刷新 Git 来源的市场，对本地目录市场无效。
+- **Antigravity（AGY）**：本地安装后会复制到 `~/.gemini/config/plugins/kb`，改动 skill 后重新执行 `agy plugin install /绝对路径/kb-plugin/plugins/kb` 刷新（若使用目录软链则重开新会话生效）。
 
 ## 命令清单
 
@@ -239,7 +248,7 @@ preview/apply 都支持 `--json`，字段与 save 相同。compile 退出码：`
 
 ## 会话结束自动记候选
 
-hook 配置在 `plugins/kb/hooks/hooks.json`，**已启用**（2026-11-19）。只用于 Claude Code，Codex 不采集。所有结束原因都会触发 SessionEnd；已实测：`claude -p` 结束时触发（reason=other），交互式会话里输入 `/clear` 时触发（reason=clear）。桌面 app 里归档或关闭会话标签页是否触发，尚未单独验证。
+hook 配置在 `plugins/kb/hooks/hooks.json`，**已启用**（2026-11-19）。只用于 Claude Code，Codex 不采集；Antigravity（AGY）当前没有 `SessionEnd` 生命周期事件，第一版不注册根级 `hooks.json`，自动会话采集与 Codex 保持一致静默跳过（跨宿主保留的 `plugins/kb/hooks/hooks.json` 仅供 Claude Code 使用）。所有结束原因都会触发 SessionEnd；已实测：`claude -p` 结束时触发（reason=other），交互式会话里输入 `/clear` 时触发（reason=clear）。桌面 app 里归档或关闭会话标签页是否触发，尚未单独验证。
 
 采集只把会话 ID、会话记录路径、工作目录、结束原因记入本机候选队列，沿用队列的短哈希、时间和处理状态，**不记录会话内容**。脚本只读取记录来计数，不摘录、不调用模型、不联网、不写知识库，也不修改配置。下次 `/kb:compile` 时再由你选择处理哪些候选。
 
@@ -381,6 +390,12 @@ Codex：
 ```bash
 codex plugin remove kb@kb-marketplace
 codex plugin marketplace remove kb-marketplace
+```
+
+Antigravity（AGY）：
+
+```bash
+agy plugin uninstall kb
 ```
 
 卸载后打开新会话。宿主卸载不会删除知识库，也不会删除 `~/.config/kb/config.json`（或 `KB_CONFIG` 指定的文件）。不再使用时，可自行删除该配置文件；知识库按需保留。
