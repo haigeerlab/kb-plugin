@@ -19,6 +19,7 @@ TESTS = ROOT / 'tests'
 NO_TEST = re.compile(r'^(?:[^/]+\.md|LICENSE|spec/.*|docs/.*|tasks/.*|\.github/.*|\.agent/.*|\.gitignore)$')
 # 脚本到测试的固定对应。
 SCRIPT_TESTS = {
+    'scripts/autopilot_release.py': ['test_autopilot_release'],
     'scripts/check_local_paths.py': ['test_local_paths'],
     'scripts/check-manifests.py': ['test_manifests'],
     'scripts/select_tests.py': ['test_select_tests'],
