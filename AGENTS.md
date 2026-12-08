@@ -4,7 +4,7 @@
 
 ## 项目概况
 
-- kb：在 Claude Code 与 Codex 中共用同一个本地知识库的插件。脚本只用 Python 3.9+ 标准库，入口 `plugins/kb/scripts/kb.py`，技能在 `plugins/kb/skills/`。
+- kb：在 Claude Code、Codex 与 Antigravity（AGY）中共用同一个本地知识库的插件。脚本只用 Python 3.9+ 标准库，入口 `plugins/kb/scripts/kb.py`，技能在 `plugins/kb/skills/`。
 - 规格与任务按 spec-guard 约定：能力图 `spec/CAPABILITY-MAP.md`，模块 Spec `spec/<模块>.md`，计划与待办 `tasks/<模块>/`。Codex 侧用 `spec-guard:spec-guard-ops` 技能读取这些约定。
 - 产物语言：Spec、Plan、todo、文档正文与提交信息用中文；代码与代码注释用英文。
 
@@ -63,14 +63,14 @@
 ## 职责边界
 
 ### 1. 只做的那一件事
-把干活中的经验编译成带出处的本地知识库，供 Claude Code 和 Codex 两个宿主查询。写明的用户只有用户本人一个人，不为团队共享或外部用户设计。
+把干活中的经验编译成带出处的本地知识库，供 Claude Code、Codex 与 Antigravity（AGY）三个宿主查询。写明的用户只有用户本人一个人，不为团队共享或外部用户设计。
 
 ### 2. 做什么
 - 存一条经验：解决完问题后，从当前会话提炼经验，预览确认后写进知识库（PRD 场景 S1）。
 - 在任何项目里查：检索知识库，回答附出处，标出过时的结论（S2）。
 - 体检：确定性检查；对只有唯一正确改法的问题，预览确认后做安全修复；可选的语义体检只出报告（S3）。
 - 处理积压：把 inbox 条目、候选会话、delegate 结果分批列给用户挑，确认后编译进库（S4）。
-- 自动采集候选会话：会话结束时只记会话记录的路径和项目名，不复制内容（S9）。目前只采集 Claude Code，Codex 会话结束时安静跳过。
+- 自动采集候选会话：会话结束时只记会话记录的路径和项目名，不复制内容（S9）。目前只采集 Claude Code，Codex 与 Antigravity（AGY）会话结束时安静跳过。
 - delegate 执行经验回流：只读 delegate 已公开的运行结果文件和它指向的最终答复，存成待编译的候选，由用户决定编译还是丢弃（S5）。
 - 脱敏：写进知识库前扫描密钥、网络地址、邮箱，查本地黑名单，替换项目代号；规则文件只留在本机，内容由用户自己写（PRD 6.4）。
 - 知识库契约与出处校验：校验目录结构、index 和 log 的一致性、状态字段，并逐字核对引文和出处（PRD 6.3，S1 和 S3 都靠它）。
