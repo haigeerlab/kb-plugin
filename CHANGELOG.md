@@ -1,10 +1,13 @@
 # 变更记录
 
-格式参照 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)。kb 还没有正式发版（没有打 tag），下面按开发阶段记录。
+格式参照 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)。
 
 ## [未发版]
 
+## [0.1.0] - 2026-12-08
+
 ### 新增
+- 新增第一版 Antigravity（AGY）原生插件支持（`#17`）：新增 `plugins/kb/.antigravity-plugin/plugin.json`，在 `locate-plugin-root.md` 与 6 个技能中增加 AGY 会话 `agy plugin list` 优先定位及 `${PLUGIN_ROOT}/scripts/kb.py` 存在性校验，在 `save` 中补充 `host: unknown` 标注并同步中英文 README。
 - 新增 `config init-redaction`：预览并经用户确认后创建缺失的本地脱敏规则空模板，保留已有文件与符号链接；doctor 对缺失规则文件显示提醒，不影响整体通过状态，也不读取规则内容。
 - 按《插件开发规范》v1.1 补齐仓库规范：MIT 许可证、统一检查入口 `scripts/validate.sh`、CI（Python 3.9 与 3.14，主干必过）、本机路径检查、风险分级配置 `.github/autopr/risk-tiers.yml`。
 - 接入 autopilot：准入与降级调用；项目接管档位为 `plan`（只把 Plan 批准交给 Codex，Spec、合并、发布仍由人来）。
@@ -16,9 +19,7 @@
 ### 修复
 - Codex 触发的 SessionEnd（`transcript_path` 为 null，且带 `hook_event_name: SessionEnd` 和字符串 `session_id`）安静跳过，不记日志、不进候选队列；真正采集 Codex 会话不在本次范围。
 
-## [0.1.0] - 2026-11-20（开发版本，未打 tag）
-
-### 新增
+### 核心能力（0.1.0 首发基线）
 - 插件外壳：Claude Code 与 Codex 双宿主，知识库位置配置与 `/kb:doctor` 自检。
 - 知识库契约：`/kb:init` 初始化骨架，`kb check` 校验 13 类问题（出处逐字校验、index 与 log 一致性、断链、不可改原文等）。
 - 写入前脱敏：密钥与凭证、网络地址、邮箱、本地黑名单，项目代号替换，放行清单。
