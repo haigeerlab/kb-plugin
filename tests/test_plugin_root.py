@@ -188,15 +188,16 @@ class PluginRootTests(unittest.TestCase):
         self.assertNotEqual(result.returncode, 0)
         self.assertIn("插件根目录不存在", result.stderr)
 
-    def test_skill_inlines_identical_resolver(self):
-        self.assertEqual(bash_blocks(SKILL)[0], bash_blocks(REFERENCE)[0])
-        frontmatter = SKILL.read_text(encoding="utf-8").split("---", 2)[1]
+    def test_skill_references_shared_resolver(self):
+        skill_text = SKILL.read_text(encoding="utf-8")
+        self.assertIn("references/locate-plugin-root.md", skill_text)
+        self.assertNotIn('ROOT="${CLAUDE_PLUGIN_ROOT}"', skill_text)
+        frontmatter = skill_text.split("---", 2)[1]
         fields = re.findall(r"^(\w+):", frontmatter, re.MULTILINE)
         self.assertEqual(fields, ["name", "description"])
-        self.assertIn('python3 -B "$ROOT/scripts/kb.py" doctor', SKILL.read_text(encoding="utf-8"))
+        self.assertIn('python3 -B "$ROOT/scripts/kb.py" doctor', skill_text)
 
-    def test_every_skill_uses_identical_resolver_and_portable_frontmatter(self):
-        resolver = bash_blocks(REFERENCE)[0]
+    def test_every_skill_references_shared_resolver_and_portable_frontmatter(self):
         skills = sorted((ROOT / "plugins/kb/skills").glob("*/SKILL.md"))
         self.assertTrue(skills)
         for skill in skills:
@@ -204,15 +205,16 @@ class PluginRootTests(unittest.TestCase):
                 text = skill.read_text(encoding="utf-8")
                 fields = re.findall(r"^(\w+):", text.split("---", 2)[1], re.MULTILINE)
                 self.assertEqual(fields, ["name", "description"])
-                if 'ROOT="${CLAUDE_PLUGIN_ROOT}"' in text:
-                    self.assertEqual(bash_blocks(skill)[0], resolver)
+                self.assertIn("references/locate-plugin-root.md", text)
+                self.assertNotIn('ROOT="${CLAUDE_PLUGIN_ROOT}"', text)
 
     def test_skill_blocks_run_doctor(self):
         config = Path(self.env["KB_CONFIG"])
         config.write_text(json.dumps({"version": 1, "vault": str(self.base)}), encoding="utf-8")
         self.env["CLAUDE_PLUGIN_ROOT"] = str(ROOT / "plugins/kb")
+        script = "\n".join([bash_blocks(REFERENCE)[0], bash_blocks(SKILL)[0]])
         result = subprocess.run(
-            ["/bin/bash", "-c", "\n".join(bash_blocks(SKILL))],
+            ["/bin/bash", "-c", script],
             env=self.env, cwd=self.base, text=True,
             stdout=subprocess.PIPE, stderr=subprocess.PIPE,
         )
