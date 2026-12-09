@@ -90,12 +90,13 @@ class VaultCliTests(VaultTestCase):
             self.assertEqual(result.returncode, 2, result)
             self.assertNotIn('Traceback', result.stderr)
 
-    def test_skill_inlines_resolver_and_requires_explicit_agreement(self):
+    def test_skill_references_resolver_and_requires_explicit_agreement(self):
         import re
         text = (ROOT / 'plugins/kb/skills/init/SKILL.md').read_text()
         reference = (ROOT / 'plugins/kb/references/locate-plugin-root.md').read_text()
         block = lambda s: re.findall(r'```bash\n(.*?)\n```', s, re.DOTALL)[0]
-        self.assertEqual(block(text), block(reference))
+        self.assertIn('references/locate-plugin-root.md', text)
+        self.assertIn('CLAUDE_PLUGIN_ROOT', block(reference))
         self.assertEqual(re.findall(r'^(\w+):', text.split('---', 2)[1], re.MULTILINE), ['name', 'description'])
         self.assertIn('明确同意', text)
         self.assertIn('原样转述', text)

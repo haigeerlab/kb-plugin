@@ -18,6 +18,8 @@ esac
 
 echo "== 清单检查"
 python3 -B scripts/check-manifests.py
+echo "== 共享段同步检查"
+python3 -B scripts/check-shared-sections.py
 echo "== 本机路径检查"
 python3 -B scripts/check_local_paths.py
 
