@@ -4,6 +4,17 @@
 
 ## [未发版]
 
+## [0.1.1] - 2026-12-10
+
+### 新增
+- 接入 autopilot 自动合并与 `plugin-solo` 单人发版入口（`#20`），精简 `AGENTS.md` / `CLAUDE.md`（`#21`）并添加 `scripts/check-shared-sections.py` 共享段校验（`#22`）。
+- 为 `scripts/validate.sh` 按测试文件并行化，并新增 `ubuntu-24.04`（Python 3.9 & 3.13）及 `ruff` / `ShellCheck` / `bash32` CI 门禁（`#23`、`#24`）。
+
+### 修复
+- 收敛 6 个技能中的插件根目录定位片段至 `references/locate-plugin-root.md`，消除重复脚本（`#22`）。
+- 为 `candidates.py` 与 `delegate_lessons.py` 增加 `fcntl.flock` 并发锁，对齐 4 份 manifest 与 README 对 Antigravity（AGY）支持的描述（`#23`）。
+- 净修 `markdown.py` 与 `save.py` 静态检查问题并保留测试故障注入兼容（`#24`）。
+
 ## [0.1.0] - 2026-12-08
 
 ### 新增

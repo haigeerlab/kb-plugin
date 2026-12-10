@@ -121,7 +121,9 @@ class KbAutopilotReleaseTest(unittest.TestCase):
         git(self.repo, 'add', '-A')
         git(self.repo, 'commit', '-m', 'init')
         self.sha = git(self.repo, 'rev-parse', 'HEAD')
-        self.version = '0.1.0'
+        self.version = json.loads(
+            (ROOT / 'plugins' / 'kb' / '.claude-plugin' / 'plugin.json').read_text(encoding='utf-8')
+        )['version']
 
         self.home = self.base / 'home'
         self.bin_dir = self.base / 'bin'
@@ -165,7 +167,7 @@ class KbAutopilotReleaseTest(unittest.TestCase):
         self.assertEqual(ok.returncode, 0, ok.stderr)
         payload = json.loads(ok.stdout)
         self.assertEqual(payload['version'], self.version)
-        self.assertEqual(payload['tag'], 'v0.1.0')
+        self.assertEqual(payload['tag'], f'v{self.version}')
         self.assertEqual(payload['notes'], 'CHANGELOG.md')
 
         missing = self.run_cmd('prepare', extra_env={'AUTOPILOT_RELEASE_VERSION': '9.9.9'})
@@ -174,8 +176,8 @@ class KbAutopilotReleaseTest(unittest.TestCase):
     def test_tag_creates_annotated_tag_on_target(self):
         proc = self.run_cmd('tag')
         self.assertEqual(proc.returncode, 0, proc.stderr)
-        self.assertEqual(git(self.repo, 'cat-file', '-t', 'refs/tags/v0.1.0'), 'tag')
-        self.assertEqual(git(self.repo, 'rev-parse', '--verify', 'refs/tags/v0.1.0^{commit}'), self.sha)
+        self.assertEqual(git(self.repo, 'cat-file', '-t', f'refs/tags/v{self.version}'), 'tag')
+        self.assertEqual(git(self.repo, 'rev-parse', '--verify', f'refs/tags/v{self.version}^{{commit}}'), self.sha)
 
     def test_install_verify_and_record_with_git_codex_marketplace(self):
         (self.home / '.codex' / 'config.toml').write_text(
@@ -190,8 +192,8 @@ class KbAutopilotReleaseTest(unittest.TestCase):
             self.assertEqual(proc.returncode, 0, f'{cmd} failed: {proc.stderr}\n{proc.stdout}')
 
         toml = (self.home / '.codex' / 'config.toml').read_text(encoding='utf-8')
-        self.assertIn('ref = "v0.1.0"', toml)
-        record = json.loads((self.record_dir / 'v0.1.0.json').read_text(encoding='utf-8'))
+        self.assertIn(f'ref = "v{self.version}"', toml)
+        record = json.loads((self.record_dir / f'v{self.version}.json').read_text(encoding='utf-8'))
         self.assertEqual(record['version'], self.version)
         self.assertEqual(set(record['hosts']), {'claude', 'codex', 'agy'})
         self.assertTrue(all(host['smoke'] is True for host in record['hosts'].values()))
@@ -214,7 +216,7 @@ class KbAutopilotReleaseTest(unittest.TestCase):
         for cmd in ('install', 'verify', 'record'):
             proc = self.run_cmd(cmd)
             self.assertEqual(proc.returncode, 0, f'{cmd} failed: {proc.stderr}\n{proc.stdout}')
-        record = json.loads((self.record_dir / 'v0.1.0.json').read_text(encoding='utf-8'))
+        record = json.loads((self.record_dir / f'v{self.version}.json').read_text(encoding='utf-8'))
         self.assertEqual(record['hosts']['codex']['sourceType'], 'local')
 
 
