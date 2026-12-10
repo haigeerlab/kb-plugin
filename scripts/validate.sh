@@ -41,15 +41,44 @@ if [ "$tests" != ALL ]; then
   exit 0
 fi
 
-echo "== 单元测试（全量，逐个文件）"
-timings="$(mktemp "${TMPDIR:-/tmp}/kb-validate-XXXXXX")"
-trap 'rm -f "$timings"' EXIT
-for file in tests/test_*.py; do
-  name="$(basename "$file")"
-  start=$(date +%s)
-  python3 -m unittest discover -s tests -p "$name"
-  echo "$(( $(date +%s) - start )) $name" >> "$timings"
-done
-echo "== 最慢的测试文件（秒）"
-sort -rn "$timings" | head -5
+echo "== 单元测试（全量，按文件并行）"
+python3 -B - <<'PY'
+from concurrent.futures import ThreadPoolExecutor
+import os
+from pathlib import Path
+import subprocess
+import sys
+import time
+
+files = sorted(p.name for p in Path("tests").glob("test_*.py"))
+
+def run_file(name):
+    start = time.monotonic()
+    proc = subprocess.run(
+        [sys.executable, "-m", "unittest", "discover", "-s", "tests", "-p", name],
+        stdin=subprocess.DEVNULL,
+        capture_output=True,
+        text=True,
+    )
+    return name, time.monotonic() - start, proc.returncode, proc.stdout, proc.stderr
+
+workers = min(4, os.cpu_count() or 2)
+with ThreadPoolExecutor(max_workers=workers) as pool:
+    results = list(pool.map(run_file, files))
+
+failed = False
+for name, elapsed, rc, out, err in results:
+    if out:
+        sys.stdout.write(out)
+    if err:
+        sys.stderr.write(err)
+    if rc != 0:
+        failed = True
+
+print("== 最慢的测试文件（秒）")
+for name, elapsed, _, _, _ in sorted(results, key=lambda r: r[1], reverse=True)[:5]:
+    print(f"{elapsed:.2f} {name}")
+if failed:
+    sys.exit(1)
+PY
 echo "全部检查通过"
