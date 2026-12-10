@@ -316,7 +316,7 @@ class CaptureTests(unittest.TestCase):
         self.hook(stdin='')
         self.run_cli('capture', 'status')
         self.assertEqual({p: snapshot(p) for p in before}, before)
-        self.assertEqual({p.name for p in self.state.iterdir()}, {'candidates.jsonl', 'capture.log'})
+        self.assertEqual({p.name for p in self.state.iterdir()}, {'.kb-state.lock', 'candidates.jsonl', 'capture.log'})
 
     def test_log_rotation_preserves_recent_lines_and_local_iso_timestamp(self):
         self.state.mkdir()

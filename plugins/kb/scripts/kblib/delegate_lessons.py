@@ -137,76 +137,77 @@ def scan(environ=os.environ, *, record_empty=True):
     # A hook with nothing to inspect remains a no-op, including on fresh installations.
     if not paths and not record_empty:
         return result
-    state = _load_state(environ)
-    snapshots = state_dir / 'delegate'
-    new, latest = [], {}
-    for path in paths:
-        run_id = path.name[:-len('.result.json')]
-        if run_id in state['processed']:
-            continue
-        data, reason = _result(path, run_id)
-        if (snapshots / (run_id + '.json')).exists():
+    with candidates._state_lock(environ):
+        state = _load_state(environ)
+        snapshots = state_dir / 'delegate'
+        new, latest = [], {}
+        for path in paths:
+            run_id = path.name[:-len('.result.json')]
+            if run_id in state['processed']:
+                continue
+            data, reason = _result(path, run_id)
+            if (snapshots / (run_id + '.json')).exists():
+                if data is not None:
+                    state['chains'][data['chainRoot']] = run_id
+                continue
+            new.append((run_id, data, reason))
             if data is not None:
-                state['chains'][data['chainRoot']] = run_id
-            continue
-        new.append((run_id, data, reason))
-        if data is not None:
-            key = (_timestamp(data['endedAt']), run_id)
-            root = data['chainRoot']
-            if root not in latest or key > latest[root]:
-                latest[root] = key
-    for run_id, data, reason in new[:LIMIT]:
-        if data is not None:
-            root = data['chainRoot']
-            if root in state['chains']:
-                reason = '同一 chainRoot 已收集'
-            elif latest[root][1] != run_id:
-                reason = '同一链有更晚结束的 run'
-            else:
-                try:
-                    with Path(data['answer']['path']).open(encoding='utf-8') as stream:
-                        byte_count = os.fstat(stream.fileno()).st_size
-                        answer = stream.read(20000)
-                except (OSError, UnicodeError, ValueError):
-                    reason = '答复文件缺失或无法读取'
+                key = (_timestamp(data['endedAt']), run_id)
+                root = data['chainRoot']
+                if root not in latest or key > latest[root]:
+                    latest[root] = key
+        for run_id, data, reason in new[:LIMIT]:
+            if data is not None:
+                root = data['chainRoot']
+                if root in state['chains']:
+                    reason = '同一 chainRoot 已收集'
+                elif latest[root][1] != run_id:
+                    reason = '同一链有更晚结束的 run'
                 else:
-                    failed = [{'command': command['command'][:300], 'exitCode': command['exitCode']}
-                              for command in data['commands'] if command['exitCode'] != 0]
-                    if byte_count < settings['delegate_min_answer_bytes'] and not failed:
-                        reason = '答复低于字节阈值且命令全部成功'
+                    try:
+                        with Path(data['answer']['path']).open(encoding='utf-8') as stream:
+                            byte_count = os.fstat(stream.fileno()).st_size
+                            answer = stream.read(20000)
+                    except (OSError, UnicodeError, ValueError):
+                        reason = '答复文件缺失或无法读取'
                     else:
-                        snapshot = {key: data[key] for key in ('runId', 'status', 'repository', 'write',
-                                                               'startedAt', 'endedAt', 'changedFiles')}
-                        snapshot.update(failedCommands=failed, answer=answer)
-                        target = snapshots / (run_id + '.json')
-                        try:
-                            _write_json(target, snapshot)
-                            candidates.add_delegate(snapshot, target, environ)
-                        except Exception as error:
-                            target.unlink(missing_ok=True)
-                            _log('快照入队失败：' + type(error).__name__, environ, run_id)
-                            # Retry state/queue write failures on the next scan.
-                            result['items'].append({'runId': run_id, 'action': 'skipped',
-                                                    'reason': '快照或候选写入失败，留待重试'})
-                            result['skipped'] += 1
-                            result['processed'] += 1
-                            continue
-                        state['chains'][root] = run_id
-        action = 'skipped' if reason else 'collected'
-        result[action] += 1
-        result['processed'] += 1
-        reason = reason or '已保存快照并入队'
-        result['items'].append({'runId': run_id, 'action': action, 'reason': reason})
-        state['processed'][run_id] = reason
-        if action == 'skipped':
-            _log(reason, environ, run_id)
-    state.update(last_scan_at=datetime.now().astimezone().isoformat(),
-                 last_scan_processed=result['processed'])
-    try:
-        _write_json(_state_path(environ), state)
-    except (OSError, UnicodeError, ValueError):
-        _log('无法写入扫描状态', environ)
-    return result
+                        failed = [{'command': command['command'][:300], 'exitCode': command['exitCode']}
+                                  for command in data['commands'] if command['exitCode'] != 0]
+                        if byte_count < settings['delegate_min_answer_bytes'] and not failed:
+                            reason = '答复低于字节阈值且命令全部成功'
+                        else:
+                            snapshot = {key: data[key] for key in ('runId', 'status', 'repository', 'write',
+                                                                   'startedAt', 'endedAt', 'changedFiles')}
+                            snapshot.update(failedCommands=failed, answer=answer)
+                            target = snapshots / (run_id + '.json')
+                            try:
+                                _write_json(target, snapshot)
+                                candidates.add_delegate(snapshot, target, environ)
+                            except Exception as error:
+                                target.unlink(missing_ok=True)
+                                _log('快照入队失败：' + type(error).__name__, environ, run_id)
+                                # Retry state/queue write failures on the next scan.
+                                result['items'].append({'runId': run_id, 'action': 'skipped',
+                                                        'reason': '快照或候选写入失败，留待重试'})
+                                result['skipped'] += 1
+                                result['processed'] += 1
+                                continue
+                            state['chains'][root] = run_id
+            action = 'skipped' if reason else 'collected'
+            result[action] += 1
+            result['processed'] += 1
+            reason = reason or '已保存快照并入队'
+            result['items'].append({'runId': run_id, 'action': action, 'reason': reason})
+            state['processed'][run_id] = reason
+            if action == 'skipped':
+                _log(reason, environ, run_id)
+        state.update(last_scan_at=datetime.now().astimezone().isoformat(),
+                     last_scan_processed=result['processed'])
+        try:
+            _write_json(_state_path(environ), state)
+        except (OSError, UnicodeError, ValueError):
+            _log('无法写入扫描状态', environ)
+        return result
 
 
 def print_result(result, blocklist=()):

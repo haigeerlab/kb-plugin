@@ -99,7 +99,22 @@ class CandidatesTests(VaultTestCase):
             with self.assertRaises(KbError):
                 candidates.add('another', str(self.transcript), str(self.base), '经验')
         self.assertEqual(self.queue.read_bytes(), before)
-        self.assertEqual([p.name for p in self.state.iterdir()], ['candidates.jsonl'])
+        self.assertEqual({p.name for p in self.state.iterdir()}, {'.kb-state.lock', 'candidates.jsonl'})
+
+    def test_concurrent_add_preserves_all_records(self):
+        from concurrent.futures import ThreadPoolExecutor
+        from kblib import candidates
+        total = 16
+
+        def add_one(idx):
+            return candidates.add(f'concurrent-{idx}', str(self.transcript), str(self.base), f'并发 {idx}', self.env)
+
+        with ThreadPoolExecutor(max_workers=8) as pool:
+            results = list(pool.map(add_one, range(total)))
+        self.assertEqual(len(results), total)
+        records = self.records()
+        self.assertEqual(len(records), total)
+        self.assertEqual({r['session_id'] for r in records}, {f'concurrent-{i}' for i in range(total)})
 
     def test_list_reuses_lint_backlog_including_save_log_exclusion(self):
         paths = ['inbox/2026-01-02-' + name + '.md' for name in ('backlog', 'saved', 'longer', 'other')]

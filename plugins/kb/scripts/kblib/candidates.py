@@ -1,6 +1,8 @@
 """Local candidate pointers and redacted Claude Code conversation extraction."""
 
+import contextlib
 from datetime import datetime, timedelta
+import fcntl
 import hashlib
 import html
 import json
@@ -8,6 +10,7 @@ import os
 from pathlib import Path
 import re
 import tempfile
+import threading
 
 from . import KbError
 from .config import load_blocklist
@@ -26,6 +29,51 @@ class CandidateError(KbError):
 
 def queue_path(environ=os.environ):
     return Path(environ.get('KB_STATE_DIR') or '~/.local/state/kb').expanduser() / 'candidates.jsonl'
+
+
+_STATE_LOCK_DEPTH = threading.local()
+
+
+@contextlib.contextmanager
+def _state_lock(environ=os.environ, create=True):
+    """Serialize read-modify-write access across processes/threads; reentrant on the same thread."""
+    qpath = queue_path(environ)
+    if not create and not qpath.exists():
+        yield
+        return
+    path = qpath.parent / '.kb-state.lock'
+    depths = getattr(_STATE_LOCK_DEPTH, 'depths', None)
+    if depths is None:
+        depths = {}
+        _STATE_LOCK_DEPTH.depths = depths
+    key = str(path.resolve())
+    depth = depths.get(key, 0)
+    if depth > 0:
+        depths[key] = depth + 1
+        try:
+            yield
+        finally:
+            depths[key] = depth
+        return
+    descriptor = None
+    try:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        flags = os.O_CREAT | os.O_RDWR | getattr(os, 'O_NOFOLLOW', 0)
+        descriptor = os.open(path, flags, 0o600)
+        fcntl.flock(descriptor, fcntl.LOCK_EX)
+    except OSError:
+        if descriptor is not None:
+            os.close(descriptor)
+        raise CandidateError('无法写入候选队列：无法锁定状态目录，请检查路径与权限') from None
+    depths[key] = 1
+    try:
+        yield
+    finally:
+        depths[key] = 0
+        try:
+            fcntl.flock(descriptor, fcntl.LOCK_UN)
+        finally:
+            os.close(descriptor)
 
 
 def _read_queue(environ=os.environ):
@@ -91,63 +139,66 @@ def add(session_id, transcript_path, cwd, reason, environ=os.environ):
     if any(not isinstance(value, str) or not value.strip() or '\0' in value
            for value in (session_id, transcript_path, cwd, reason)):
         raise KbError('候选入队参数必须是非空字符串，且不能包含空字符')
-    rows, corrupt = _read_queue(environ)
-    index = next((index for index, (_, record) in enumerate(rows)
-                  if record is not None and record.get('source', 'session') == 'session'
-                  and record['session_id'] == session_id), len(rows))
-    old_status = rows[index][1]['status'] if index < len(rows) else 'pending'
-    record = {'id': _identifier(session_id), 'session_id': session_id,
-              'transcript_path': str(Path(transcript_path).expanduser().absolute()),
-              'cwd': str(Path(cwd).expanduser().absolute()), 'reason': reason,
-              'ended_at': datetime.now().astimezone().isoformat(),
-              'status': 'pending' if old_status in ('pending', 'expired') else old_status}
-    if index == len(rows):
-        rows.append([b'', record])
-    else:
-        rows[index][1] = record
-    _write_queue(rows, {index}, environ)
-    return {'ok': True, 'candidate': record, 'corrupt_lines': corrupt}
+    with _state_lock(environ):
+        rows, corrupt = _read_queue(environ)
+        index = next((index for index, (_, record) in enumerate(rows)
+                      if record is not None and record.get('source', 'session') == 'session'
+                      and record['session_id'] == session_id), len(rows))
+        old_status = rows[index][1]['status'] if index < len(rows) else 'pending'
+        record = {'id': _identifier(session_id), 'session_id': session_id,
+                  'transcript_path': str(Path(transcript_path).expanduser().absolute()),
+                  'cwd': str(Path(cwd).expanduser().absolute()), 'reason': reason,
+                  'ended_at': datetime.now().astimezone().isoformat(),
+                  'status': 'pending' if old_status in ('pending', 'expired') else old_status}
+        if index == len(rows):
+            rows.append([b'', record])
+        else:
+            rows[index][1] = record
+        _write_queue(rows, {index}, environ)
+        return {'ok': True, 'candidate': record, 'corrupt_lines': corrupt}
 
 
 def add_delegate(snapshot, path, environ=os.environ):
-    rows, corrupt = _read_queue(environ)
-    run_id = snapshot['runId']
-    identifier = _identifier(run_id, 'delegate')
-    if any(record is not None and record['id'] == identifier for _, record in rows):
-        return
-    record = {'id': identifier, 'source': 'delegate', 'session_id': run_id,
-              'runId': run_id, 'repository': snapshot['repository'], 'run_status': snapshot['status'],
-              'transcript_path': str(path.absolute()), 'cwd': snapshot['repository'],
-              'reason': 'Codex 执行结果',
-              'ended_at': datetime.fromisoformat(snapshot['endedAt'].replace('Z', '+00:00')).isoformat(),
-              'status': 'pending'}
-    rows.append([b'', record])
-    _write_queue(rows, {len(rows) - 1}, environ)
+    with _state_lock(environ):
+        rows, corrupt = _read_queue(environ)
+        run_id = snapshot['runId']
+        identifier = _identifier(run_id, 'delegate')
+        if any(record is not None and record['id'] == identifier for _, record in rows):
+            return
+        record = {'id': identifier, 'source': 'delegate', 'session_id': run_id,
+                  'runId': run_id, 'repository': snapshot['repository'], 'run_status': snapshot['status'],
+                  'transcript_path': str(path.absolute()), 'cwd': snapshot['repository'],
+                  'reason': 'Codex 执行结果',
+                  'ended_at': datetime.fromisoformat(snapshot['endedAt'].replace('Z', '+00:00')).isoformat(),
+                  'status': 'pending'}
+        rows.append([b'', record])
+        _write_queue(rows, {len(rows) - 1}, environ)
 
 
 def list_candidates(vault=None):
     vault = Vault.load() if vault is None else vault
-    rows, corrupt = _read_queue()
-    items = [{'kind': 'inbox', 'path': finding.path, 'reason': finding.message}
-             for finding in inbox_backlog(vault)]
-    changed, expired = set(), []
-    now = datetime.now().astimezone()
-    for index, (_, record) in enumerate(rows):
-        if record is None or record['status'] in ('compiled', 'dropped'):
-            continue
-        if record['status'] == 'pending' and not Path(record['transcript_path']).is_file():
-            record['status'] = 'expired'
-            changed.add(index)
-        if record['status'] == 'expired':
-            expired.append(dict(record))
-            continue
-        ended_at = datetime.fromisoformat(record['ended_at']).astimezone()
-        items.append({'kind': 'candidate', **record, 'source': record.get('source', 'session'),
-                      'expiring': record.get('source', 'session') == 'session'
-                                  and now - ended_at > timedelta(days=25)})
-    if changed:
-        _write_queue(rows, changed)
-    return {'ok': True, 'items': items, 'expired': expired, 'corrupt_lines': corrupt}
+    with _state_lock(create=False):
+        rows, corrupt = _read_queue()
+        items = [{'kind': 'inbox', 'path': finding.path, 'reason': finding.message}
+                 for finding in inbox_backlog(vault)]
+        changed, expired = set(), []
+        now = datetime.now().astimezone()
+        for index, (_, record) in enumerate(rows):
+            if record is None or record['status'] in ('compiled', 'dropped'):
+                continue
+            if record['status'] == 'pending' and not Path(record['transcript_path']).is_file():
+                record['status'] = 'expired'
+                changed.add(index)
+            if record['status'] == 'expired':
+                expired.append(dict(record))
+                continue
+            ended_at = datetime.fromisoformat(record['ended_at']).astimezone()
+            items.append({'kind': 'candidate', **record, 'source': record.get('source', 'session'),
+                          'expiring': record.get('source', 'session') == 'session'
+                                      and now - ended_at > timedelta(days=25)})
+        if changed:
+            _write_queue(rows, changed)
+        return {'ok': True, 'items': items, 'expired': expired, 'corrupt_lines': corrupt}
 
 
 def _find(rows, identifier):
@@ -160,11 +211,12 @@ def _find(rows, identifier):
 def mark(identifier, status):
     if status not in ('compiled', 'dropped'):
         raise KbError('候选状态只允许 compiled 或 dropped')
-    rows, corrupt = _read_queue()
-    index, record = _find(rows, identifier)
-    record['status'] = status
-    _write_queue(rows, {index})
-    return {'ok': True, 'candidate': record, 'corrupt_lines': corrupt}
+    with _state_lock(create=False):
+        rows, corrupt = _read_queue()
+        index, record = _find(rows, identifier)
+        record['status'] = status
+        _write_queue(rows, {index})
+        return {'ok': True, 'candidate': record, 'corrupt_lines': corrupt}
 
 
 # Host-injected blocks that arrive as user strings but were not typed by the user.
@@ -221,40 +273,41 @@ def show(identifier, max_chars=40000):
     if type(max_chars) is not int or max_chars <= 0:
         raise KbError('候选查看用法错误：--max-chars 必须是正整数')
     blocklist = load_blocklist()
-    rows, corrupt = _read_queue()
-    index, record = _find(rows, identifier)
-    if record['status'] == 'expired':
-        raise CandidateError('会话记录已过期，无法查看；重新入队后再试')
-    if record.get('source') == 'delegate':
+    with _state_lock(create=False):
+        rows, corrupt = _read_queue()
+        index, record = _find(rows, identifier)
+        if record['status'] == 'expired':
+            raise CandidateError('会话记录已过期，无法查看；重新入队后再试')
+        if record.get('source') == 'delegate':
+            try:
+                snapshot = json.loads(Path(record['transcript_path']).read_text(encoding='utf-8'))
+            except FileNotFoundError:
+                record['status'] = 'expired'
+                _write_queue(rows, {index})
+                raise CandidateError('delegate 快照已过期或不存在，无法查看') from None
+            except (OSError, UnicodeError, ValueError):
+                raise CandidateError('无法读取 delegate 快照，请检查格式与权限') from None
+            text = mask_text(json.dumps(snapshot, ensure_ascii=False, indent=2), blocklist)
+            truncated = max(0, len(text) - max_chars)
+            if truncated:
+                text = f'已截断前 {truncated} 字\n' + text[-max_chars:]
+            return {'ok': True, 'text': text + '\n', 'skipped': 0, 'corrupt_lines': corrupt}
+        texts, skipped = [], 0
         try:
-            snapshot = json.loads(Path(record['transcript_path']).read_text(encoding='utf-8'))
+            with Path(record['transcript_path']).open('rb') as stream:
+                for raw in stream:
+                    try:
+                        parts, unknown = _extract(json.loads(raw.decode('utf-8')))
+                    except (ValueError, UnicodeError):
+                        parts, unknown = [], True
+                    texts.extend(parts)
+                    skipped += int(unknown)
         except FileNotFoundError:
             record['status'] = 'expired'
             _write_queue(rows, {index})
-            raise CandidateError('delegate 快照已过期或不存在，无法查看') from None
-        except (OSError, UnicodeError, ValueError):
-            raise CandidateError('无法读取 delegate 快照，请检查格式与权限') from None
-        text = mask_text(json.dumps(snapshot, ensure_ascii=False, indent=2), blocklist)
-        truncated = max(0, len(text) - max_chars)
-        if truncated:
-            text = f'已截断前 {truncated} 字\n' + text[-max_chars:]
-        return {'ok': True, 'text': text + '\n', 'skipped': 0, 'corrupt_lines': corrupt}
-    texts, skipped = [], 0
-    try:
-        with Path(record['transcript_path']).open('rb') as stream:
-            for raw in stream:
-                try:
-                    parts, unknown = _extract(json.loads(raw.decode('utf-8')))
-                except (ValueError, UnicodeError):
-                    parts, unknown = [], True
-                texts.extend(parts)
-                skipped += int(unknown)
-    except FileNotFoundError:
-        record['status'] = 'expired'
-        _write_queue(rows, {index})
-        raise CandidateError('会话记录已过期或不存在，无法查看') from None
-    except OSError:
-        raise CandidateError('无法读取会话记录，请检查路径与权限') from None
+            raise CandidateError('会话记录已过期或不存在，无法查看') from None
+        except OSError:
+            raise CandidateError('无法读取会话记录，请检查路径与权限') from None
     text = mask_text('\n\n'.join(texts), blocklist)
     truncated = max(0, len(text) - max_chars)
     if truncated:
