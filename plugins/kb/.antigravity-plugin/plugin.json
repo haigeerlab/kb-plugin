@@ -1,6 +1,6 @@
 {
   "name": "kb",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "在 Claude Code、Codex 与 Antigravity（AGY）中使用同一个本地知识库。",
   "author": {
     "name": "haigeerlab"

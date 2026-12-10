@@ -2,7 +2,7 @@
 
 [中文](README.md) | English
 
-Use the same local knowledge base in Claude Code, Codex, and Antigravity (AGY). Version `0.1.0` implements the plugin shell, vault location configuration, self-check, vault initialization, contract validation, redaction scanning, knowledge saving, search, and deterministic lint. It requires Python 3.9 or later and has no third-party dependencies.
+Use the same local knowledge base in Claude Code, Codex, and Antigravity (AGY). Version `0.1.1` implements the plugin shell, vault location configuration, self-check, vault initialization, contract validation, redaction scanning, knowledge saving, search, and deterministic lint. It requires Python 3.9 or later and has no third-party dependencies.
 
 ## Install
 
