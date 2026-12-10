@@ -147,6 +147,7 @@ class Section:
 def sections(text):
     result = {}
     current = None
+    start = 0
     body = []
     for number, line in visible_lines(text):
         heading = re.match(r'^ {0,3}## +(.+?)(?: +#+)?\s*$', line)
@@ -250,6 +251,7 @@ class Callout:
 def callouts(text):
     result = []
     current = None
+    start = 0
     body = []
     visible = {number for number, _ in visible_lines(text)}
     lines = text.splitlines()

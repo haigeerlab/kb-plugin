@@ -1,7 +1,7 @@
 """Validate save drafts in an isolated repository before publishing them."""
 
 # Keep the os module available for callers injecting filesystem failures.
-import os
+import os as os
 from pathlib import Path
 import stat
 

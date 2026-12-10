@@ -1,4 +1,4 @@
-# kb-plugin: pinned to autopilot-hub fcb1c9c (plugin standard H1); comments below are the hub template's.
+# kb-plugin: pinned to autopilot-hub 6c715d4 (plugin standard H1); comments below are the hub template's.
 # Copy to <repo>/.github/workflows/autopilot-admission.yml in a caller repo (e.g. agent-relay).
 # Replace BOTH <HUB_SHA> occurrences with the same 40-char autopilot-hub commit SHA.
 # Adding or updating this file is a T4 change: the repo owner commits it, a human merges it.
@@ -19,6 +19,6 @@ jobs:
       pull-requests: write
       issues: write
     # Template only: replace both <HUB_SHA> placeholders with the same 40-char commit SHA.
-    uses: haigeerlab/autopilot-hub/.github/workflows/admission.yml@fcb1c9c4c030bbeeff49ba1a637f0fdb1b7927d7
+    uses: haigeerlab/autopilot-hub/.github/workflows/admission.yml@6c715d495c52a7e760f8f4217eee64e1945a8eb4
     with:
-      hub_ref: fcb1c9c4c030bbeeff49ba1a637f0fdb1b7927d7
+      hub_ref: 6c715d495c52a7e760f8f4217eee64e1945a8eb4
