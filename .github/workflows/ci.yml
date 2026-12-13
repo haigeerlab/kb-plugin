@@ -167,8 +167,8 @@ jobs:
     uses: haigeerlab/autopilot-hub/.github/workflows/rules.yml@e858c02c4281364b78ec528429ac0ec1aa85b015
     with:
       hub_ref: e858c02c4281364b78ec528429ac0ec1aa85b015
-      # report during the shadow run; switch to enforce once the user has seen the shadow-run results.
-      mode: report
+      # Enforce all repository rule cards (switches from shadow report mode).
+      mode: enforce
 
   ci-required:
     name: CI required
