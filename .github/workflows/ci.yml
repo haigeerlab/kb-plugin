@@ -1,4 +1,4 @@
-# kb-plugin: pinned to autopilot-hub 25bf2d4 (plugin standard H1); comments below are the hub template's.
+# kb-plugin: pinned to autopilot-hub 438d413 (plugin standard H1); comments below are the hub template's.
 # Template (plugin standard v1.5): a plugin repository's whole CI, covering C1, C4, C7, C8, C10, H3 and the cards
 # checked per PR (A1, A2, B1, F1, C8) through the hub's reusable rules workflow.
 #
@@ -81,7 +81,7 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: haigeerlab/autopilot-hub
-          ref: 25bf2d4ff7c70e844d9e4cf7150be6b58c4b6456
+          ref: 438d41308fa75edac091f48e36af3c5b7ce388e9
           path: .hub
           persist-credentials: false
       - name: Install ruff (pinned release, sha256 verified)
@@ -132,7 +132,7 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: haigeerlab/autopilot-hub
-          ref: 25bf2d4ff7c70e844d9e4cf7150be6b58c4b6456
+          ref: 438d41308fa75edac091f48e36af3c5b7ce388e9
           path: .hub
           persist-credentials: false
       - name: claude plugin validate --strict on an exported copy
@@ -164,9 +164,9 @@ jobs:
       contents: read
       checks: write
       pull-requests: read
-    uses: haigeerlab/autopilot-hub/.github/workflows/rules.yml@25bf2d4ff7c70e844d9e4cf7150be6b58c4b6456
+    uses: haigeerlab/autopilot-hub/.github/workflows/rules.yml@438d41308fa75edac091f48e36af3c5b7ce388e9
     with:
-      hub_ref: 25bf2d4ff7c70e844d9e4cf7150be6b58c4b6456
+      hub_ref: 438d41308fa75edac091f48e36af3c5b7ce388e9
       # Enforce all repository rule cards (switches from shadow report mode).
       mode: enforce
 
