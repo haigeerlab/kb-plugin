@@ -1,5 +1,5 @@
 # Checks every pushed release tag (plugin standard v1.5, B5) and creates the GitHub Release
-# at hub baseline 3aad426. Changing this file is T4.
+# at hub baseline 25bf2d4. Changing this file is T4.
 name: release-tag
 
 on:
@@ -32,7 +32,7 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: haigeerlab/autopilot-hub
-          ref: 3aad4260f7371ca0f06438ab0f2cd48a6f32e176
+          ref: 25bf2d4ff7c70e844d9e4cf7150be6b58c4b6456
           path: .hub
           persist-credentials: false
       - name: Tag name, annotated, on the default branch (B5)
