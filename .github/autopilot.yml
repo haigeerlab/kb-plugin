@@ -1,0 +1,37 @@
+version: 1
+enabled: true
+migration_mode: true
+profile: lite
+forge: github
+template: plugin
+takeover:
+  design: reviewer
+  merge: auto
+  release: auto-confirm
+t4_policy:
+  mode: anti-mistake
+  allowed_approvers: []
+checks:
+  full: "bash scripts/validate.sh"
+  quick: "bash scripts/validate.sh --quick"
+risk:
+  T4:
+    - "scripts/check-manifests.py"
+    - "scripts/check_local_paths.py"
+    - "scripts/validate.sh"
+    - "plugins/kb/scripts/kblib/redaction.py"
+  T3:
+    - "plugins/kb/hooks/**"
+    - "plugins/kb/scripts/vendor/**"
+release:
+  mode: solo
+  driver: plugin
+  pluginDir: plugins/kb
+  pluginName: kb
+  marketplace: .claude-plugin/marketplace.json
+  interfaceJson: plugins/kb/interface.json
+  manifests:
+    - plugins/kb/.claude-plugin/plugin.json
+    - plugins/kb/.codex-plugin/plugin.json
+    - plugins/kb/.antigravity-plugin/plugin.json
+    - .claude-plugin/marketplace.json
