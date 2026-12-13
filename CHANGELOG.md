@@ -4,8 +4,10 @@
 
 ## [未发版]
 
+## [0.1.2] - 2026-12-13
+
 ### 变更
-- 接入 autopilot v2 治理配置（`.github/autopilot.yml`，迁移模式）与 `t4-guard` 防自放权护栏，启用 `CI rules` 强校验（`#26`）。
+- 接入 autopilot v2 治理配置（`.github/autopilot.yml`，迁移模式）与 `t4-guard` 防自放权护栏，启用 `CI rules` 强校验（`#26`、`#27`）。
 
 ## [0.1.1] - 2026-12-10
 
