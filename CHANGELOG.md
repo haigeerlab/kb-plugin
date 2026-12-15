@@ -4,6 +4,12 @@
 
 ## [未发版]
 
+## [0.1.3] - 2026-12-15
+
+### 变更
+- 精简常驻 Skill 体积至 4 个核心 Skill（`ask`、`compile`、`lint`、`save`）并将模板与运维指南下沉至 `references/`（`#32`）。
+- 升钉 `.github/workflows/` 引用的 `autopilot-hub` 至 `6670ce8`（`#33`）。
+
 ## [0.1.2] - 2026-12-13
 
 ### 变更
