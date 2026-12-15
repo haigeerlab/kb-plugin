@@ -1,6 +1,6 @@
 ---
 name: compile
-description: 批量整理 kb 积压（inbox 未进 wiki 条目、候选会话与 delegate 结果），先出清单让用户挑选，再预览并逐条确认写入（"/kb:compile" / "整理 kb inbox"）。
+description: 仅用于个人 kb 知识库整理（非代码编译）：批量整理 kb 积压（inbox 未进 wiki 条目、候选会话与 delegate 结果），先出清单让用户挑选，再预览并逐条确认写入（"/kb:compile" / "整理 kb inbox"）。
 ---
 
 # 批量整理 kb 积压
