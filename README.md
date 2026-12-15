@@ -34,7 +34,7 @@ agy plugin install /绝对路径/kb-plugin/plugins/kb
 
 （或将 `plugins/kb` 链接/复制到 `~/.gemini/config/plugins/kb`，清单位于 `plugins/kb/.antigravity-plugin/plugin.json`。）
 
-安装后打开新会话，运行或触发 doctor skill。三个宿主共用 `plugins/kb/skills/` 与 `plugins/kb/scripts/`。
+安装后打开新会话即可使用 `kb:ask` / `kb:save` / `kb:compile` / `kb:lint`（首次初始化与排障可执行下方 `kb.py init` / `kb.py doctor` CLI，详参 `plugins/kb/references/setup-and-doctor.md`）。三个宿主共用 `plugins/kb/skills/`、`plugins/kb/references/` 与 `plugins/kb/scripts/`。
 Claude Code 与 Codex 的命令已在本机两个宿主实测通过（2026-11-19）；自动测试不会执行它们。
 
 ### 更新插件后
@@ -51,14 +51,14 @@ Claude Code 与 Codex 的命令已在本机两个宿主实测通过（2026-11-19
 
 ## 命令清单
 
-| 命令 | 状态 | 用途 |
+| 命令 / 入口 | 状态 | 用途 |
 | --- | --- | --- |
-| `/kb:doctor` | 已实现 | 检查配置、显示知识库位置并自检 |
-| `/kb:init` | 已实现 | 预览并确认后补齐知识库骨架，已有文件不覆盖 |
-| `/kb:save` | 已实现 | 草稿校验、预览，确认后保存一条经验并本地提交 |
-| `/kb:ask` | 已实现 | 只读检索知识库，基于候选页面回答并附出处，区分现行、过时与争议内容 |
-| `/kb:compile` | 已实现 | 整理 inbox 积压与候选会话，批量预览后逐条编译并本地提交 |
-| `/kb:lint` | 已实现 | 按影响分组体检知识库，提示维护事项，预览并确认后执行三类安全修复 |
+| `kb.py doctor`（CLI · 详参 `references/setup-and-doctor.md`） | 已实现 | 检查配置、显示知识库位置并自检 |
+| `kb.py init`（CLI · 详参 `references/setup-and-doctor.md`） | 已实现 | 预览并确认后补齐知识库骨架，已有文件不覆盖 |
+| `/kb:save`（Skill） | 已实现 | 草稿校验、预览，确认后保存一条经验并本地提交 |
+| `/kb:ask`（Skill） | 已实现 | 只读检索知识库，基于候选页面回答并附出处，区分现行、过时与争议内容 |
+| `/kb:compile`（Skill） | 已实现 | 整理 inbox 积压与候选会话，批量预览后逐条编译并本地提交 |
+| `/kb:lint`（Skill） | 已实现 | 按影响分组体检知识库，提示维护事项，预览并确认后执行三类安全修复 |
 
 也可以直接使用脚本。从任何目录调用时，把脚本路径替换为本仓库内的绝对路径：
 
@@ -114,7 +114,7 @@ python3 -B /绝对路径/kb-plugin/plugins/kb/scripts/kb.py init
 python3 -B /绝对路径/kb-plugin/plugins/kb/scripts/kb.py init --confirm
 ```
 
-`/kb:init` skill 会先运行预览、原样转述结果，等待明确同意后再执行确认命令。
+`kb.py init` CLI（及 `plugins/kb/references/setup-and-doctor.md` 指引）均先运行预览、原样转述结果，等待明确同意后再执行 `--confirm` 命令。
 init 只补缺失的文件与目录，绝不覆盖已有文件；仅在知识库尚未拥有独立 git 仓库时执行 `git init`。
 生成 SCHEMA.md、index.md、log.md、inbox/、raw/、wiki/ 下五个类型目录，以及 templates/ 中的五种页面模板。日期取本机时区。
 init 支持 `--json`，字段为 `ok`、`vault`、`create`、`skip`、`git_init`、`written`、`error`；目录项以 `/` 结尾，预览不写文件。退出码 `0` 表示成功，`2` 表示配置、用法或初始化错误。

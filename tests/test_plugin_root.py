@@ -10,7 +10,8 @@ import unittest
 
 ROOT = Path(__file__).resolve().parents[1]
 REFERENCE = ROOT / "plugins/kb/references/locate-plugin-root.md"
-SKILL = ROOT / "plugins/kb/skills/doctor/SKILL.md"
+SKILL = ROOT / "plugins/kb/references/setup-and-doctor.md"
+SAVE_SKILL = ROOT / "plugins/kb/skills/save/SKILL.md"
 
 
 def bash_blocks(path):
@@ -190,16 +191,18 @@ class PluginRootTests(unittest.TestCase):
 
     def test_skill_references_shared_resolver(self):
         skill_text = SKILL.read_text(encoding="utf-8")
+        save_text = SAVE_SKILL.read_text(encoding="utf-8")
         self.assertIn("references/locate-plugin-root.md", skill_text)
         self.assertNotIn('ROOT="${CLAUDE_PLUGIN_ROOT}"', skill_text)
-        frontmatter = skill_text.split("---", 2)[1]
+        frontmatter = save_text.split("---", 2)[1]
         fields = re.findall(r"^(\w+):", frontmatter, re.MULTILINE)
         self.assertEqual(fields, ["name", "description"])
         self.assertIn('python3 -B "$ROOT/scripts/kb.py" doctor', skill_text)
 
     def test_every_skill_references_shared_resolver_and_portable_frontmatter(self):
         skills = sorted((ROOT / "plugins/kb/skills").glob("*/SKILL.md"))
-        self.assertTrue(skills)
+        self.assertEqual([s.parent.name for s in skills], ["ask", "compile", "lint", "save"])
+        self.assertLessEqual(sum(s.stat().st_size for s in skills), 8500)
         for skill in skills:
             with self.subTest(skill=skill.parent.name):
                 text = skill.read_text(encoding="utf-8")
