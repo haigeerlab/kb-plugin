@@ -30,7 +30,7 @@ agy plugin install /absolute/path/kb-plugin/plugins/kb
 
 (Or link/copy `plugins/kb` into `~/.gemini/config/plugins/kb`; the manifest lives at `plugins/kb/.antigravity-plugin/plugin.json`.)
 
-After installing, open a new session and run or trigger the doctor skill. All three hosts share `plugins/kb/skills/` and `plugins/kb/scripts/`.
+After installing, open a new session and use `kb:ask` / `kb:save` / `kb:compile` / `kb:lint` (for initial setup or diagnostics, run the `kb.py init` / `kb.py doctor` CLI as documented in `plugins/kb/references/setup-and-doctor.md`). All three hosts share `plugins/kb/skills/`, `plugins/kb/references/`, and `plugins/kb/scripts/`.
 The Claude Code and Codex commands passed on both hosts on this machine (2026-11-19). The automated tests do not run them.
 
 ### After updating the plugin
@@ -47,14 +47,14 @@ The Claude Code and Codex commands passed on both hosts on this machine (2026-11
 
 ## Command list
 
-| Command | Status | Purpose |
+| Command / Entry | Status | Purpose |
 | --- | --- | --- |
-| `/kb:doctor` | Implemented | Check configuration, show the vault location, and run a self-check |
-| `/kb:init` | Implemented | Preview and, after confirmation, create the vault skeleton. Existing files are not overwritten |
-| `/kb:save` | Implemented | Validate a draft, preview it, and after confirmation save one entry and commit it locally |
-| `/kb:ask` | Implemented | Read-only search of the vault. Answers from candidate pages with sources and distinguishes current, outdated, and disputed content |
-| `/kb:compile` | Implemented | Process the inbox backlog and candidate sessions. Preview in batch, then compile one item at a time and commit locally |
-| `/kb:lint` | Implemented | Check the vault and group results by impact, show maintenance hints, and after preview and confirmation apply three types of safe fixes |
+| `kb.py doctor` (CLI · see `references/setup-and-doctor.md`) | Implemented | Check configuration, show the vault location, and run a self-check |
+| `kb.py init` (CLI · see `references/setup-and-doctor.md`) | Implemented | Preview and, after confirmation, create the vault skeleton. Existing files are not overwritten |
+| `/kb:save` (Skill) | Implemented | Validate a draft, preview it, and after confirmation save one entry and commit it locally |
+| `/kb:ask` (Skill) | Implemented | Read-only search of the vault. Answers from candidate pages with sources and distinguishes current, outdated, and disputed content |
+| `/kb:compile` (Skill) | Implemented | Process the inbox backlog and candidate sessions. Preview in batch, then compile one item at a time and commit locally |
+| `/kb:lint` (Skill) | Implemented | Check the vault and group results by impact, show maintenance hints, and after preview and confirmation apply three types of safe fixes |
 
 You can also use the scripts directly. When calling from any directory, replace the script path with the absolute path inside this repository:
 
@@ -110,7 +110,7 @@ python3 -B /absolute/path/kb-plugin/plugins/kb/scripts/kb.py init
 python3 -B /absolute/path/kb-plugin/plugins/kb/scripts/kb.py init --confirm
 ```
 
-The `/kb:init` skill runs the preview first, reports the result verbatim, and waits for explicit consent before running the confirm command.
+Both the `kb.py init` CLI and `plugins/kb/references/setup-and-doctor.md` require running the preview first, reporting the result verbatim, and waiting for explicit consent before passing `--confirm`.
 init creates only missing files and directories and never overwrites existing files. It runs `git init` only when the vault does not already have its own git repository.
 It generates SCHEMA.md, index.md, log.md, the inbox/ and raw/ directories, the five type directories under wiki/, and the five page templates in templates/. Dates use the local timezone.
 init supports `--json` with fields `ok`, `vault`, `create`, `skip`, `git_init`, `written`, `error`. Directory entries end with `/`. Preview writes no files. Exit code `0` means success, `2` means a configuration, usage, or initialization error.
