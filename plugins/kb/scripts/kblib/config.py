@@ -100,7 +100,15 @@ def set_vault(value: str, confirm: bool = False) -> dict:
             raise configuration_error(path, f"知识库路径必须是已存在的目录：{vault}")
     except (OSError, ValueError, RuntimeError):
         raise configuration_error(path, "无法解析知识库路径") from None
-    content = {"version": 1, "vault": str(vault)}
+    content = {}
+    try:
+        existing = json.loads(path.read_text(encoding="utf-8"))
+        if isinstance(existing, dict):
+            content = existing
+    except (OSError, UnicodeError, ValueError, RecursionError):
+        pass
+    content.setdefault("version", 1)
+    content["vault"] = str(vault)
     if confirm:
         try:
             path.parent.mkdir(parents=True, exist_ok=True)

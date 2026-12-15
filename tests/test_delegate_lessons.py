@@ -125,8 +125,8 @@ class DelegateLessonsTests(unittest.TestCase):
         self.scan()
         snapshot = self.snapshots()['run-000']
         self.assertEqual(set(snapshot), {'runId', 'status', 'repository', 'write', 'startedAt',
-                                        'endedAt', 'changedFiles', 'failedCommands', 'answer'})
-        for key in ('runId', 'status', 'repository', 'write', 'startedAt', 'endedAt', 'changedFiles'):
+                                        'endedAt', 'changedFiles', 'failedCommands', 'answer', 'backend'})
+        for key in ('runId', 'status', 'repository', 'write', 'startedAt', 'endedAt', 'changedFiles', 'backend'):
             self.assertEqual(snapshot[key], original[key])
         self.assertEqual(snapshot['answer'], ('经验' * 11000)[:20000])
         self.assertEqual(snapshot['failedCommands'], [{'command': '败' * 300, 'exitCode': 2},
@@ -179,7 +179,8 @@ class DelegateLessonsTests(unittest.TestCase):
         self.clear_results()
         changes = ({'schema': True}, {'schema': 2}, {'runId': '../escape'}, {'commands': [None]},
                    {'commands': [{}]}, {'answer': None}, {'write': 1}, {'endedAt': 'bad'},
-                   {'changedFiles': 'x'}, {'repository': None}, {'chainRoot': None})
+                   {'changedFiles': 'x'}, {'repository': None}, {'chainRoot': None},
+                   {'backend': 123}, {'backend': ''})
         for n, change in enumerate(changes):
             run_id = f'bad-{n:03}'
             data = self.result(run_id)
@@ -412,6 +413,40 @@ class DelegateLessonsTests(unittest.TestCase):
             (self.delegate / (run_id + '.result.json')).write_text(json.dumps(data), encoding='utf-8')
         data = self.scan()
         self.assertEqual([i['runId'] for i in data['items'] if i['action'] == 'collected'], ['20261118080000.5002'], data)
+
+    def test_continue_kind_and_agy_backend_are_collected_and_passed(self):
+        self.clear_results()
+        self.result('20261118080000.6001', chainRoot='20261118080000.6001', kind='run',
+                    status='needs-input', endedAt='2026-11-18T08:05:00Z', backend='agy')
+        self.result('20261118080000.6002', chainRoot='20261118080000.6001', kind='continue',
+                    status='done', endedAt='2026-11-18T08:10:00Z', backend='agy')
+        data = self.scan()
+        self.assertEqual([i['runId'] for i in data['items'] if i['action'] == 'collected'], ['20261118080000.6002'], data)
+        snapshot = self.snapshots()['20261118080000.6002']
+        self.assertEqual(snapshot['backend'], 'agy')
+        record = self.records()[0]
+        self.assertEqual(record['backend'], 'agy')
+        self.assertIn('AGY', record['reason'])
+        listing = json.loads(self.cli('candidates', 'list', '--json').stdout)
+        self.assertEqual(listing['items'][0]['backend'], 'agy')
+        shown = self.cli('candidates', 'show', record['id'])
+        self.assertEqual(shown.returncode, 0, shown)
+        self.assertIn('"backend": "agy"', shown.stdout)
+
+    def test_missing_backend_is_compatible_with_fallback(self):
+        self.clear_results()
+        data = self.result('20261118080000.7001', kind='continue')
+        data.pop('backend', None)
+        self.write_result('20261118080000.7001', data)
+        scanned = self.scan()
+        self.assertEqual((scanned['collected'], scanned['skipped']), (1, 0), scanned)
+        snapshot = self.snapshots()['20261118080000.7001']
+        self.assertNotIn('backend', snapshot)
+        record = self.records()[0]
+        self.assertEqual(record['reason'], 'Codex 执行结果')
+        listing = self.cli('candidates', 'list')
+        self.assertEqual(listing.returncode, 0, listing)
+        self.assertIn('delegate；', listing.stdout)
 
 if __name__ == '__main__':
     unittest.main()

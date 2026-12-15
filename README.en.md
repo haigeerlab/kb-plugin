@@ -2,7 +2,7 @@
 
 [中文](README.md) | English
 
-Use the same local knowledge base in Claude Code, Codex, and Antigravity (AGY). Version `0.1.1` implements the plugin shell, vault location configuration, self-check, vault initialization, contract validation, redaction scanning, knowledge saving, search, and deterministic lint. It requires Python 3.9 or later and has no third-party dependencies.
+Use the same local knowledge base in Claude Code, Codex, and Antigravity (AGY). Version `0.1.3` implements the plugin shell, vault location configuration, self-check, vault initialization, contract validation, redaction scanning, knowledge saving, batch compiling (`compile`), session capture, delegate execution result feedback, search, deterministic lint, and semantic lint. It requires Python 3.9 or later and has no third-party dependencies.
 
 ## Install
 
@@ -270,7 +270,7 @@ The hook always exits silently with `0`. The timeout is 5 seconds. Error reasons
 
 After its existing session candidate collection, the Claude Code SessionEnd hook also reads delegate's public result files and reply files. It saves results worth compiling as local snapshots and adds them to the candidate queue as `source: delegate`. This runs independently of `session_capture`, the session message threshold, and the exclusion directories. It does not read Codex's own session files and does not write to the vault automatically. At the next compile, you still choose whether to compile or drop each result.
 
-Only results with `schema: 1` and `kind: run` are processed, and only if their status is `done`, `failed`, `timeout`, `unmarked`, `unreaped`, or `empty`. Statuses such as `review` and `needs-input` are skipped. For the same `chainRoot`, the run that finished last is selected and collected once. After a chain has been collected, later runs in it are not appended. If the actual reply is shorter than the byte threshold and all commands succeeded, it is skipped. A short reply that includes a failed command is still collected. Corrupted JSON, missing fields, unsupported schema, missing replies, and inaccessible directories are skipped. The reason is recorded in `capture.log` in the state directory.
+Only results with `schema: 1` and `kind` of `run`, `resume`, or `continue` are processed, and only if their status is `done`, `failed`, `timeout`, `unmarked`, `unreaped`, or `empty`. Statuses such as `review` and `needs-input` are skipped. For the same `chainRoot`, the run that finished last is selected and collected once. After a chain has been collected, later runs in it are not appended. If the actual reply is shorter than the byte threshold and all commands succeeded, it is skipped. A short reply that includes a failed command is still collected. Corrupted JSON, missing fields, unsupported schema, missing replies, and inaccessible directories are skipped. The reason is recorded in `capture.log` in the state directory.
 
 The configuration reuses the JSON file specified by `KB_CONFIG` (default `~/.config/kb/config.json`). New fields can be maintained alongside existing ones:
 
@@ -295,7 +295,7 @@ python3 -B /absolute/path/kb-plugin/plugins/kb/scripts/kb.py capture status --js
 
 Scanning sorts by runId. It processes at most 20 new results per run and leaves the rest for next time. Both collected and skipped runIds are recorded in `delegate-scan.json` in the state directory, so they are not judged again later. A manual scan reports only counts, runIds, and reasons. It does not output replies. `capture status` shows the switch, the byte threshold, the time of the last scan, and the number processed. The hook does not create scan state when the directory is empty.
 
-Snapshots are located at `${KB_STATE_DIR:-~/.local/state/kb}/delegate/<runId>.json`. They contain the runId, status, repository, read/write mode, start and end times, changed files, failed commands, and reply. Failed commands are truncated to 300 characters. Replies are truncated to 20000 characters. The original result file is not copied. `candidates list` shows the repository name, status, and time. `show` applies the existing masking rules and the local blocklist to the snapshot content. A session candidate without a `source` is read as `session`. Old queues need no migration.
+Snapshots are located at `${KB_STATE_DIR:-~/.local/state/kb}/delegate/<runId>.json`. They contain the runId, status, repository, read/write mode, start and end times, changed files, failed commands, and reply (plus optional `backend` such as `codex` or `agy` when present, propagated to the candidate queue with fallback when omitted). Failed commands are truncated to 300 characters. Replies are truncated to 20000 characters. The original result file is not copied. `candidates list` shows the repository name, status, and time. `show` applies the existing masking rules and the local blocklist to the snapshot content. A session candidate without a `source` is read as `session`. Old queues need no migration.
 
 **The delegate directory is always read-only.** By default, it reads `${TMPDIR:-/tmp}/delegate`. You can point to another directory with `KB_DELEGATE_DIR`. Scanning never writes, modifies, or deletes files in that directory. It writes only snapshots, the queue, scan state, and logs to the local state directory. Tests use temporary `KB_CONFIG`, `KB_STATE_DIR`, and `KB_DELEGATE_DIR` values to isolate real data.
 
@@ -398,7 +398,16 @@ Open a new session after uninstalling. Host uninstall does not delete the vault.
 
 ## Development verification
 
-Run this from the repository root:
+Run the unified check entry from the repository root:
+
+```bash
+# Everyday quick check (runs tests mapped to branch changes; falls back to the full suite when unmapped):
+bash scripts/validate.sh --quick
+# Full pre-merge check (manifest check, local path check, parallel full unit test suite, slowest test files):
+bash scripts/validate.sh
+```
+
+To run the full `unittest` suite manually with isolated temporary directories:
 
 ```bash
 kb_test_root=$(mktemp -d)
@@ -410,7 +419,7 @@ python3 -B scripts/check-manifests.py
 ```
 
 The full test run isolates real data with a temporary `KB_CONFIG`, a temporary `KB_STATE_DIR`, and an empty `KB_DELEGATE_DIR`. Each test overrides these with its own temporary directories as needed. The tests do not read or write the real configuration, state, delegate results, or vault, and they do not install the plugin.
-The root-resolution tests use a fake `codex`. The manifest-failure tests modify only temporary copies.
+The root-resolution tests use a fake `codex` and a fake `agy` (and override `HOME` to verify the `~/.gemini/config/plugins/kb` fallback and no-fallback when disabled). The manifest-failure tests modify only temporary copies.
 The vault tests copy the valid sample and the three-part AC6 material sample into a temporary directory, and commit a baseline in a temporary git repository. They cover all 13 check codes, evidence regression, read-only checks, and init's no-overwrite behavior. The redaction tests assemble fake secrets at runtime. They cover rule counterexamples, aliases, hash allowlisting, masked output, and the 3 matches and 1 replacement in session excerpts. The SHA-256 of the vendored original files and licenses is also verified in the tests.
 The save tests cover the path allowlist, redaction and codename replacement, full-history validation, fingerprint invalidation, write rollback, and commit failure. Separately, in a vault created by init in a temporary directory, they save a new pitfall page, a new decision page, and an outdated block that overturns an old conclusion, using three materials in sequence. Each check reports zero problems. They also verify the three save commits and that the inbox originals are immutable.
 The ask tests cover regions and code blocks, whole-page superseded status, scoring and sorting, truncation, literal multi-term matching, the JSON contract and exit codes, and that files and Git state in both clean and dirty vaults remain unchanged. The interface check builds an ask skill in a temporary copy and covers missing contracts, format errors, versions, and skill references.
@@ -423,6 +432,6 @@ The session capture tests cover message filtering, thresholds, directory boundar
 
 ## Committing changes
 
-`main` is branch-protected. You cannot push directly, force-push, or delete it. All changes must be merged through a PR from a branch. CI on the PR runs the unified check entry `bash scripts/validate.sh` with the macOS system Python 3.9 and with Python 3.13 on ubuntu. The checks are manifest checks, local path checks, and the full unit test suite, followed by a list of the slowest test files. `--quick` is the everyday fast check: it runs only the tests that the branch's changes touch, and falls back to the full suite when a change does not map to any test. A `plugin validate` job checks the plugin with `claude plugin validate --strict`. The only required check on `main` is the summary job `CI required`, which passes only when all of these jobs pass. CI uses only the fictional fixtures in the repository and never reads a real vault.
+`main` is branch-protected. You cannot push directly, force-push, or delete it. All changes must be merged through a PR from a branch. CI on the PR runs the unified check entry `bash scripts/validate.sh` on `ubuntu-24.04` with both Python 3.9 and Python 3.13 (manifest checks, local path checks, and the full unit test suite, followed by a list of the slowest test files; `--quick` is the everyday fast check that runs only tests mapped to the branch's changes and falls back to the full suite when unmapped), alongside `lint` (`ruff`, `shellcheck`, and static Bash 3.2 checks), `plugin validate` (`claude plugin validate --strict` and frontmatter validation), and `rules` (`autopilot-hub` repository rule cards in enforce mode). The only required check on `main` is the summary job `CI required`, which passes only when all of these jobs pass. CI uses only the fictional fixtures in the repository and never reads a real vault.
 
 Risk tiers are defined in `.github/autopilot.yml`. The redaction module, the check scripts, the unified check entry, and `.github/` are T4, guarded by `autopilot/t4-guard` and merged only after maintainer confirmation; auto-merge is never enabled for T4 changes.

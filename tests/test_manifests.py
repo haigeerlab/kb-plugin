@@ -28,7 +28,6 @@ class ManifestTests(unittest.TestCase):
             target = self.copy / relative
             target.parent.mkdir(parents=True, exist_ok=True)
             shutil.copyfile(ROOT / relative, target)
-        (self.copy / "plugins/kb/skills/doctor").mkdir(parents=True)
         interface = self.copy / 'plugins/kb/interface.json'
         shutil.copyfile(ROOT / 'plugins/kb/interface.json', interface)
         skill = self.copy / 'plugins/kb/skills/ask/SKILL.md'
@@ -59,11 +58,13 @@ class ManifestTests(unittest.TestCase):
     def test_changed_versions_fail_in_temporary_copy(self):
         for relative in MANIFESTS:
             with self.subTest(relative=relative):
+                path = self.copy / relative
+                original = path.read_bytes()
                 self.mutate(relative, "version", "9.9.9")
                 result = self.run_check(self.copy)
                 self.assertEqual(result.returncode, 1, result)
                 self.assertIn("版本", result.stdout + result.stderr)
-                self.mutate(relative, "version", "0.1.0")
+                path.write_bytes(original)
 
     def test_changed_name_and_description_fail(self):
         for relative in MANIFESTS[1:]:

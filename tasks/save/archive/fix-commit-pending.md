@@ -1,7 +1,7 @@
 <!-- spec-guard: review approved -->
 # Plan: save 修订——提交失败后的待提交状态
 
-> Spec：[spec/save.md](../../spec/save.md)「修订：提交失败后的待提交状态」一节（待批准）
+> Spec：[spec/save.md](../../../spec/save.md)「修订：提交失败后的待提交状态」一节（待批准）
 
 ## 任务
 

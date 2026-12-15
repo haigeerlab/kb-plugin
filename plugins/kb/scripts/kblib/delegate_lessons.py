@@ -85,15 +85,18 @@ def _result(path, run_id):
         return None, 'runId 缺失、无效或与文件名不一致'
     if data.get('kind') == 'review':
         return None, 'review 不收集'
-    # delegate 0.8.6 records continued runs as kind=resume.
-    if data.get('kind') not in ('run', 'resume'):
-        return None, 'kind 缺失或不是 run／resume'
+    # delegate records continued runs as kind=resume (0.8.6) or kind=continue.
+    if data.get('kind') not in ('run', 'resume', 'continue'):
+        return None, 'kind 缺失或不是 run／resume／continue'
     if data.get('status') not in ENDED:
         return None, '状态未结束或不在收集范围'
     try:
         for key in ('chainRoot', 'repository', 'startedAt', 'endedAt'):
             if not isinstance(data[key], str) or not data[key].strip() or '\0' in data[key]:
                 raise ValueError
+        backend = data.get('backend')
+        if backend is not None and (not isinstance(backend, str) or not backend.strip() or '\0' in backend):
+            raise ValueError
         _timestamp(data['startedAt'])
         _timestamp(data['endedAt'])
         # Read-only runs report changedFiles as null in delegate 0.8.6.
@@ -178,6 +181,8 @@ def scan(environ=os.environ, *, record_empty=True):
                         else:
                             snapshot = {key: data[key] for key in ('runId', 'status', 'repository', 'write',
                                                                    'startedAt', 'endedAt', 'changedFiles')}
+                            if data.get('backend') is not None:
+                                snapshot['backend'] = data['backend'].strip()
                             snapshot.update(failedCommands=failed, answer=answer)
                             target = snapshots / (run_id + '.json')
                             try:
