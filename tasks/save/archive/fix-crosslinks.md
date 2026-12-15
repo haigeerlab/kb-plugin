@@ -1,7 +1,7 @@
 <!-- spec-guard: review approved -->
 # Plan: save 修订——写页面时建立互链
 
-> Spec：[spec/save.md](../../spec/save.md)「修订：写页面时建立互链」一节（待批准）
+> Spec：[spec/save.md](../../../spec/save.md)「修订：写页面时建立互链」一节（待批准）
 
 改动很小，都在主会话里做，不派 Codex。
 

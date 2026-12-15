@@ -94,7 +94,9 @@ def _read_queue(environ=os.environ):
                     or record['id'] != _identifier(record['session_id'], record.get('source', 'session'))
                     or (record.get('source') == 'delegate'
                         and any(not isinstance(record.get(key), str)
-                                for key in ('runId', 'repository', 'run_status')))):
+                                for key in ('runId', 'repository', 'run_status')))
+                    or ('backend' in record and record['backend'] is not None
+                        and not isinstance(record['backend'], str))):
                 raise ValueError
             datetime.fromisoformat(record['ended_at'])
         except (ValueError, UnicodeError):
@@ -165,12 +167,19 @@ def add_delegate(snapshot, path, environ=os.environ):
         identifier = _identifier(run_id, 'delegate')
         if any(record is not None and record['id'] == identifier for _, record in rows):
             return
+        backend = snapshot.get('backend')
+        backend = backend.strip() if isinstance(backend, str) and backend.strip() else None
+        reason = 'AGY 执行结果' if backend == 'agy' else (
+            'Codex 执行结果' if backend in (None, 'codex') else f'{backend} 执行结果'
+        )
         record = {'id': identifier, 'source': 'delegate', 'session_id': run_id,
                   'runId': run_id, 'repository': snapshot['repository'], 'run_status': snapshot['status'],
                   'transcript_path': str(path.absolute()), 'cwd': snapshot['repository'],
-                  'reason': 'Codex 执行结果',
+                  'reason': reason,
                   'ended_at': datetime.fromisoformat(snapshot['endedAt'].replace('Z', '+00:00')).isoformat(),
                   'status': 'pending'}
+        if backend is not None:
+            record['backend'] = backend
         rows.append([b'', record])
         _write_queue(rows, {len(rows) - 1}, environ)
 
@@ -330,7 +339,9 @@ def print_result(result, action, blocklist=()):
             if item['kind'] == 'inbox':
                 print('inbox 积压：' + mask_text(item['path'], blocklist))
             elif item.get('source') == 'delegate':
-                print(mask_text(f"候选 {item['id']}：delegate；{Path(item['repository']).name}；"
+                backend = item.get('backend')
+                tag = f"delegate/{backend}" if isinstance(backend, str) and backend else 'delegate'
+                print(mask_text(f"候选 {item['id']}：{tag}；{Path(item['repository']).name}；"
                                 f"{item['run_status']}；{item['ended_at']}", blocklist))
             else:
                 print(mask_text(f"候选 {item['id']}：{item['reason']}；{item['cwd']}；{item['ended_at']}"
