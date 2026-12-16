@@ -37,7 +37,7 @@
 
 | | 位置 | 可见性 | 内容 |
 |---|---|---|---|
-| 知识库（vault） | `~/Documents/haigeerlab/kb` → `haigeerlab/kb` | **GitHub 私有** | SCHEMA.md、index、log、inbox、raw、wiki |
+| 知识库（vault） | `~/projects/kb` → `<owner>/kb` | **私有仓库** | SCHEMA.md、index、log、inbox、raw、wiki |
 | 插件（kb 插件） | 待定，见第 10 节开放问题 1 | 待定 | skills、脚本、hooks、interface.json、测试 |
 
 插件同时作为 Claude Code 插件和 Codex 可读的 Agent Skills 发布。
@@ -160,7 +160,7 @@
 | 题 | 决定 | 来源 |
 |---|---|---|
 | 1 基座 | 自研薄插件，以 karpathy-llm-wiki（MIT）为 prompt 骨架，vendor 它的证据校验脚本并修掉漏洞；只借鉴 claude-obsidian 和 llm_wiki 的设计，不搬代码 | Phase 0 + 实跑，你确认 |
-| 2 位置 | `~/Documents/haigeerlab/kb`，GitHub 私有仓库 `haigeerlab/kb` | 你确认 |
+| 2 位置 | `~/projects/kb`，私有仓库 `<owner>/kb` | 你确认 |
 | 3 脱敏 | 抽象化 + 脚本拦截（见 6.4） | 你确认 |
 | 4 自动采集 | SessionEnd 静默记候选指针，compile 时回读并逐条确认 | 你确认 |
 | 5 promote | 落点是项目 CLAUDE.md/AGENTS.md、全局 CLAUDE.md、`~/.claude/skills/`、项目 eslint 配置；只出补丁、你确认；不进 MVP | 你确认 |
@@ -173,6 +173,6 @@
 
 ## 11. 开放问题
 
-1. **插件仓库叫什么、放哪？** 推荐 `haigeerlab/kb-plugin`（和 spec-guard-plugin、delegate-plugin 的命名一致），本地放在 `~/Documents/haigeerlab/kb-plugin`。PRD、调研报告这些产品文档也移过去，`kb/` 只放知识数据。可见性：插件里没有公司内容，可以公开，也可以先私有。
+1. **插件仓库叫什么、放哪？** 推荐 `haigeerlab/kb-plugin`（和 spec-guard-plugin、delegate-plugin 的命名一致），本地放在 `~/projects/kb-plugin`。PRD、调研报告这些产品文档也移过去，`kb/` 只放知识数据。可见性：插件里没有公司内容，可以公开，也可以先私有。
 2. **`/kb save` 确认后要不要自动做一次本地 commit**（不 push）？推荐要：每次知识操作对应一个 commit，方便回滚和审计。
 3. **项目代号对照表**放 `~/.config/kb/aliases`（不进库）可以吗？

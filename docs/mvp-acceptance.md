@@ -12,7 +12,7 @@
 | # | 事项 | 谁 | 状态 |
 |---|---|---|---|
 | P1 | 写好 `~/.config/kb/blocklist.txt`（客户名、品牌、公司域名等）和 `~/.config/kb/aliases.json`（项目真名 → 代号）。格式见知识库 SCHEMA.md 末尾 | **你** | 未做（不做也能验收，但真实项目的经验会只有内置规则保护） |
-| P2 | git 身份：知识库必须放在 `~/Documents/haigeerlab/` 下。全局开了 `user.useconfigonly`，身份来自 `~/.gitconfig-haigeerlab`，放到别处 save 会提交失败。写进 README | 我 | 已完成（`8e3d5dd`） |
+| P2 | git 身份：知识库必须放在被 `includeIf` 覆盖的目录下（例如 `~/projects/`，对应 `~/.gitconfig-personal`）。全局开了 `user.useconfigonly` 时放到别处 save 会提交失败。写进文档 | 我 | 已完成（`8e3d5dd`） |
 | P3 | 两个宿主都装的是最新版：Claude Code 读源码目录；Codex 缓存已在 lint 验收后刷新 | 我 | 已就绪 |
 
 ## 验收项

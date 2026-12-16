@@ -185,6 +185,6 @@
    - **结论状态要机器可读。** 只靠 Status 块的文字，ask 时没法由程序过滤掉被推翻的结论。建议在页面 frontmatter 或段落块 ID 上记 `status: current / outdated / disputed` 和 `superseded_by`，由脚本校验，不引入两本 JSON 账本。
    - **写入前要有校验门禁。** 门禁拦下的错误都是真错误（链接没带路径、锚点不存在）。建议做成"写完由脚本校验，不通过就报错"，不要求事先拼 bundle、算哈希。
 3. **karpathy 的证据校验要补一个洞**：Status 块和"现行判据"里的数字也要校验。我们 vendor 这个脚本的时候改掉第 225 行的跳过逻辑，并补一条测试。
-4. **跨项目是硬需求，两边的现成方案都不够。** karpathy 根本没有；claude-obsidian 靠环境变量。我们的 kb 应该固定一个知识库位置（例如 `~/Documents/haigeerlab/kb`），由插件配置解析，在任何项目里都能 `/kb ask`。
+4. **跨项目是硬需求，两边的现成方案都不够。** karpathy 根本没有；claude-obsidian 靠环境变量。我们的 kb 应该固定一个知识库位置（例如 `~/projects/kb`），由插件配置解析，在任何项目里都能 `/kb ask`。
 5. **raw 不要放在隐藏目录里**，否则 Obsidian 图谱和 lint 都会报链接问题。karpathy 用的 `raw/` 是对的。
 6. **日期统一用本地时区**（Asia/Shanghai），避免 UTC 跨日带来的错位。
