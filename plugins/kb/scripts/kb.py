@@ -51,6 +51,10 @@ class ChineseParser(argparse.ArgumentParser):
             "kb.py config set-capture --enabled true|false [--min-user-messages N] [--ignore-dir 路径 ...] [--confirm] [--json]；"
             "kb.py compile preview|apply <草稿目录> …；"
             "kb.py commit-pending [--json]；"
+            "kb.py lint [--stale-days N] [--json]；"
+            "kb.py lint fix preview|apply …；"
+            "kb.py lint semantic-pack [--today YYYY-MM-DD] [--json]；"
+            "kb.py lint semantic-verify <文件|-> [--json]；"
             "kb.py ask search <词> [<词> ...] [--limit N] [--json]。运行 --help 查看帮助。"
         )
 

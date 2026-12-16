@@ -143,6 +143,45 @@ class CliTests(unittest.TestCase):
                 self.assertFalse(json.loads(result.stdout)["ok"])
                 self.assertFalse(self.config.exists())
 
+    def test_set_vault_preserves_other_config_fields(self):
+        other_vault = self.base / "另一个知识库"
+        other_vault.mkdir()
+        self.write_config({
+            "version": 1,
+            "vault": str(self.base),
+            "session_capture": False,
+            "capture_min_user_messages": 5,
+            "capture_ignore_dirs": [str(self.base / "ignored")],
+            "delegate_capture": False,
+        })
+        preview = self.run_cli("config", "set-vault", str(other_vault), "--json")
+        self.assertEqual(preview.returncode, 0, preview.stderr)
+        preview_payload = json.loads(preview.stdout)
+        self.assertFalse(preview_payload["written"])
+        self.assertEqual(preview_payload["content"]["vault"], str(other_vault))
+        self.assertFalse(preview_payload["content"]["session_capture"])
+
+        confirmed = self.run_cli("config", "set-vault", str(other_vault), "--confirm", "--json")
+        self.assertEqual(confirmed.returncode, 0, confirmed.stderr)
+        saved = json.loads(self.config.read_text(encoding="utf-8"))
+        self.assertEqual(saved, {
+            "version": 1,
+            "vault": str(other_vault),
+            "session_capture": False,
+            "capture_min_user_messages": 5,
+            "capture_ignore_dirs": [str(self.base / "ignored")],
+            "delegate_capture": False,
+        })
+
+        self.write_config({"session_capture": False})
+        confirmed2 = self.run_cli("config", "set-vault", str(self.vault), "--confirm", "--json")
+        self.assertEqual(confirmed2.returncode, 0, confirmed2.stderr)
+        self.assertEqual(json.loads(self.config.read_text(encoding="utf-8")), {
+            "version": 1,
+            "vault": str(self.vault),
+            "session_capture": False,
+        })
+
     def test_write_error_is_configuration_error(self):
         self.config.parent.write_text("blocks parent directory", encoding="utf-8")
         result = self.run_cli("config", "set-vault", str(self.vault), "--confirm")
@@ -174,6 +213,9 @@ class CliTests(unittest.TestCase):
                 result = self.run_cli(*args)
                 self.assertEqual(result.returncode, 2, result)
                 self.assertIn("用法", result.stderr)
+        unknown = self.run_cli("unknown")
+        for token in ("lint", "lint fix", "semantic-pack", "semantic-verify"):
+            self.assertIn(token, unknown.stderr)
         result = self.run_cli("--help")
         self.assertEqual(result.returncode, 0)
         self.assertIn("用法", result.stdout)

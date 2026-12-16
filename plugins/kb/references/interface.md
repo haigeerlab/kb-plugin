@@ -5,7 +5,7 @@
 
 ## 探测与调用
 
-1. 读取宿主的插件安装记录，选择已安装、已启用的 `kb`，取得插件根目录。Codex 可读取 `codex plugin list --available --json` 中 `installed` 的条目及其 `source.path`；Claude Code 使用其宿主插件记录。不要猜缓存路径、版本或按当前项目目录查找。
+1. 读取宿主的插件安装记录，选择已安装、已启用的 `kb`，取得插件根目录（详见 [locate-plugin-root.md](locate-plugin-root.md)）。Claude Code 可使用 `CLAUDE_PLUGIN_ROOT`（或 `PLUGIN_ROOT`）及其宿主插件记录；Codex 可读取 `codex plugin list --available --json` 中 `installed` 的条目及其 `source.path`；Antigravity（AGY）可查询 `agy plugin list --json` 中已启用条目（`enabled: true`）的 `path`（未安装 `agy` CLI 或未显式禁用时可回退到 `~/.gemini/config/plugins/kb`；若 `enabled: false` 则视为已禁用且不回退）。不要猜缓存路径、版本或按当前项目目录查找。
 2. 读取该根目录下的 `interface.json`（本契约的机器可读文件），检查 `interface` 是否落在调用方支持的版本范围，例如 `>=1.0,<2.0`，并确认支持其中声明的 `schema: 1`。版本按主、次两个整数比较，不按字符串比较。字段说明见本文件。
 3. 读不到插件记录、插件未启用、读不到契约文件、文件无法解析或版本不兼容时，静默跳过 kb 集成；对调用方视为未安装，不安装、不提示用户、不更改配置。
 4. `search` 是相对插件根目录的参数模板。把 `scripts/kb.py` 解析为根目录下的绝对路径，把 `<term>`、`...` 替换为一个或多个关键词参数，不把省略号原样传入。使用参数数组调用，避免 shell 拼接。可追加 `--limit N`，默认 `10`，必须为正整数。

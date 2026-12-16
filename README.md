@@ -1,6 +1,6 @@
 # kb
 
-在 Claude Code、Codex 与 Antigravity（AGY）中使用同一个本地知识库。当前版本 `0.1.1` 已实现插件外壳、位置配置、自检、知识库初始化、契约校验、脱敏扫描、知识保存、检索与确定性体检，要求 Python 3.9 或更高版本，无第三方依赖。
+在 Claude Code、Codex 与 Antigravity（AGY）中使用同一个本地知识库。当前版本 `0.1.3` 已实现插件外壳、位置配置、自检、知识库初始化、契约校验、脱敏扫描、知识保存、批量编译（`compile`）、会话采集、delegate 执行经验回流、检索、确定性体检与语义体检，要求 Python 3.9 或更高版本，无第三方依赖。
 
 ## 职责边界
 
@@ -274,7 +274,7 @@ hook 始终静默退出 `0`，超时为 5 秒。异常原因追加到 `~/.local/
 
 Claude Code 的 SessionEnd hook 在原有会话候选采集之后，顺带读取 delegate 的公开结果文件和答复文件，将值得整理的执行结果保存为本机快照，加入 `source: delegate` 的候选队列。它独立于 `session_capture`、会话消息阈值和排除目录；不读取 Codex 自己的会话文件，不自动写入知识库。下次整理时，仍由你选择编译或丢弃。
 
-只处理 `schema: 1`、`kind: run`，且状态为 `done`、`failed`、`timeout`、`unmarked`、`unreaped` 或 `empty` 的结果。`review`、`needs-input` 等状态跳过。同一 `chainRoot` 选择当前最后结束的 run，只收集一次；链已收集后不会追加后来者。实际答复少于字节阈值且所有命令均成功时跳过；短答复含失败命令仍收集。损坏 JSON、字段缺失、不支持的 schema、缺失答复和不可访问的目录会跳过，并在状态目录的 `capture.log` 记录原因。
+只处理 `schema: 1`、`kind` 为 `run`、`resume` 或 `continue`，且状态为 `done`、`failed`、`timeout`、`unmarked`、`unreaped` 或 `empty` 的结果。`review`、`needs-input` 等状态跳过。同一 `chainRoot` 选择当前最后结束的 run，只收集一次；链已收集后不会追加后来者。实际答复少于字节阈值且所有命令均成功时跳过；短答复含失败命令仍收集。损坏 JSON、字段缺失、不支持的 schema、缺失答复和不可访问的目录会跳过，并在状态目录的 `capture.log` 记录原因。
 
 配置沿用 `KB_CONFIG` 指定的 JSON 文件（默认 `~/.config/kb/config.json`），新增字段可与现有字段一起维护：
 
@@ -299,7 +299,7 @@ python3 -B /绝对路径/kb-plugin/plugins/kb/scripts/kb.py capture status --jso
 
 扫描按 runId 排序，每次最多处理 20 个新结果，其余留待下次；已收集或已跳过的 runId 都记录在状态目录下的 `delegate-scan.json`，后续不再重复判定。手动扫描只报告数量、runId 和理由，不输出答复。`capture status` 显示开关、字节阈值、最近一次扫描时间和处理个数；hook 遇到空目录时不创建扫描状态。
 
-快照位于 `${KB_STATE_DIR:-~/.local/state/kb}/delegate/<runId>.json`，包含 runId、状态、仓库、读写模式、起止时间、改动文件、失败命令和答复。失败命令截断到 300 个字符，答复截断到 20000 个字符，不复制原始结果文件。`candidates list` 显示仓库名、状态和时间，`show` 对快照内容使用现有打码规则及本地黑名单；会话候选缺少 `source` 时按 `session` 读取，旧队列无需迁移。
+快照位于 `${KB_STATE_DIR:-~/.local/state/kb}/delegate/<runId>.json`，包含 runId、状态、仓库、读写模式、起止时间、改动文件、失败命令和答复（若结果包含 `backend`，如 `codex` / `agy`，也会一并存入快照并传递到候选队列；缺失时兼容兜底）。失败命令截断到 300 个字符，答复截断到 20000 个字符，不复制原始结果文件。`candidates list` 显示仓库名、状态和时间，`show` 对快照内容使用现有打码规则及本地黑名单；会话候选缺少 `source` 时按 `session` 读取，旧队列无需迁移。
 
 **delegate 目录始终只读**：默认读取 `${TMPDIR:-/tmp}/delegate`，可用 `KB_DELEGATE_DIR` 指向其他目录；扫描不写入、不修改、不删除其中任何文件，只向本机状态目录写快照、队列、扫描状态和日志。测试同时用临时 `KB_CONFIG`、`KB_STATE_DIR`、`KB_DELEGATE_DIR` 隔离真实数据。
 
@@ -402,7 +402,16 @@ agy plugin uninstall kb
 
 ## 开发验证
 
-在仓库根目录执行：
+在仓库根目录执行统一检查入口：
+
+```bash
+# 日常快检查（只跑本分支改动涉及的测试；对应不上时自动退回全量）：
+bash scripts/validate.sh --quick
+# 合并前全量检查（清单检查、本机路径检查、按文件并行跑全量单元测试并列出最慢测试文件）：
+bash scripts/validate.sh
+```
+
+如需单独跑完整 `unittest`（并手动隔离环境变量），可执行：
 
 ```bash
 kb_test_root=$(mktemp -d)
@@ -414,7 +423,7 @@ python3 -B scripts/check-manifests.py
 ```
 
 全量测试通过临时 `KB_CONFIG`、`KB_STATE_DIR` 和空的 `KB_DELEGATE_DIR` 隔离真实数据；各测试再按需覆盖为自己的临时目录。不读写真实配置、状态、delegate 结果或知识库，不安装插件。
-根目录解析测试使用假的 `codex`，清单失败测试只修改临时副本。
+根目录解析测试使用假的 `codex` 与假的 `agy`（并覆盖 `HOME` 测试 `~/.gemini/config/plugins/kb` 回退与禁用不回退），清单失败测试只修改临时副本。
 知识库测试把合法样例和 AC6 三段素材样例复制到临时目录，用临时 git 仓库提交基线；覆盖全部 13 个检查码、证据回归、只读检查和初始化不覆盖行为。脱敏测试在运行时拼接假密钥，覆盖规则反例、别名、哈希放行、输出打码，以及会话摘录的 3 处命中与 1 处替换。vendor 原文件及许可证的 SHA-256 也在测试中核验。
 save 测试覆盖路径白名单、脱敏与代号替换、完整历史校验、指纹失效、写入回滚和提交失败；另在 init 创建的临时知识库中，用三段素材连续保存新坑页、新决策页和推翻旧结论的 outdated 块，每次检查为零问题，并核验三个 save 提交与 inbox 原文不可改性。
 ask 测试覆盖区域与代码块、整页 superseded、计分排序、截断、多词字面匹配、JSON 契约与退出码，以及干净和脏知识库中文件及 Git 状态保持不变；interface 检查在临时副本构造 ask skill，覆盖契约缺失、格式错误、版本和技能引用。
@@ -427,6 +436,6 @@ lint 测试覆盖提示边界、日志排除、分组与规模指标、四类问
 
 ## 提交改动
 
-`main` 受分支保护：不能直接推送、强推或删除，所有改动都要从分支开 PR 合入。PR 上的 CI 分别在 macOS 自带的 Python 3.9 和 ubuntu 上的 Python 3.13 跑统一检查入口 `bash scripts/validate.sh`（清单检查、本机路径检查、全量单元测试，最后列出最慢的测试文件；`--quick` 是日常快检查，只跑本分支改动涉及的测试，对应不上时退回全量），另有 `plugin validate` 任务用 `claude plugin validate --strict` 校验插件；主干只把汇总任务 `CI required` 设为必过检查，它在上述任务全部通过时才通过。CI 只使用仓库内的虚构 fixture，不读取任何真实知识库。
+`main` 受分支保护：不能直接推送、强推或删除，所有改动都要从分支开 PR 合入。PR 上的 CI 均在 `ubuntu-24.04` 分别用 Python 3.9 与 Python 3.13 跑统一检查入口 `bash scripts/validate.sh`（清单检查、本机路径检查、全量单元测试，最后列出最慢的测试文件；`--quick` 是日常快检查，只跑本分支改动涉及的测试，对应不上时退回全量），同时跑 `lint`（`ruff` + `shellcheck` + 静态 Bash 3.2 检查）、`plugin validate`（`claude plugin validate --strict` 与 frontmatter 校验）以及 `rules`（`autopilot-hub` 仓库规则卡门禁）；主干只把汇总任务 `CI required` 设为必过检查，它在上述任务全部通过时才通过。CI 只使用仓库内的虚构 fixture，不读取任何真实知识库。
 
 风险分级见 `.github/autopilot.yml`：脱敏模块、检查脚本、统一检查入口及 `.github/` 属于 T4，由 `autopilot/t4-guard` 守门并在维护者确认后合并，绝不开自动合并。
