@@ -345,8 +345,8 @@ def check_inbox(vault: Vault) -> list[Finding]:
             report('captured', 'captured 必须是合法日期，与文件名相同且不晚于今天')
         if fm.data.get('source') not in ('session', 'delegate', 'manual'):
             report('source', 'source 必须是 session、delegate 或 manual')
-        if fm.data.get('host') not in ('claude-code', 'codex', 'unknown'):
-            report('host', 'host 必须是 claude-code、codex 或 unknown')
+        if fm.data.get('host') not in ('claude-code', 'codex', 'agy', 'unknown'):
+            report('host', 'host 必须是 claude-code、codex、agy 或 unknown')
         if 'project' in fm.data and (not isinstance(fm.data['project'], str) or not fm.data['project'].strip()):
             report('project', 'project 必须是非空项目代号字符串')
     return findings

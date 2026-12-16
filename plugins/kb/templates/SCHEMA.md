@@ -78,7 +78,7 @@ inbox/ 和 raw/ 的已提交文件由 git 与最近一次提交比较；工作�
 | --- | --- | --- |
 | captured | 是 | YYYY-MM-DD，与文件名日期相同，不晚于本机今天 |
 | source | 是 | session / delegate / manual |
-| host | 是 | claude-code / codex / unknown |
+| host | 是 | claude-code / codex / agy / unknown |
 | project | 否 | 项目代号字符串 |
 
 正文自由文本。inbox 只追加，原文不可改、不可删；纠错请另加条目。

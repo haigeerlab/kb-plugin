@@ -427,6 +427,15 @@ class SaveTests(VaultTestCase):
         self.assertIn('提交', result.stdout)
         self.assertIn(self.git('rev-parse', 'HEAD').strip(), result.stdout)
 
+    def test_preview_accepts_agy_host(self):
+        entry_text = (self.draft / self.entry).read_text(encoding='utf-8')
+        self.write_draft(self.entry, entry_text.replace('host: codex', 'host: agy'))
+        result = self.preview('--json')
+        self.assertEqual(result.returncode, 0, result)
+        data = json.loads(result.stdout)
+        self.assertTrue(data['ok'])
+        self.assertEqual(data['findings'], [])
+
 
 class SaveEndToEndTests(VaultTestCase):
     def test_three_sources_save_conflict_with_immutable_inbox_history(self):

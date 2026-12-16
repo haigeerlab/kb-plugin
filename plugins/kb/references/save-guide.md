@@ -39,7 +39,7 @@ DRAFT="$(mktemp -d "${TMPDIR:-/tmp}/kb-save-XXXXXX")"
   ## 过程与证据
   ## 结论
   ```
-  - `host` 仅允许 `claude-code` / `codex` / `unknown`（AGY 写 `unknown`）；无项目代号删掉 `project` 行；frontmatter 不写行内注释。
+  - `host` 仅允许 `claude-code` / `codex` / `agy` / `unknown`；无项目代号删掉 `project` 行；frontmatter 不写行内注释。
   - 页面引用的每个数字、日期、版本号、引用必须在此**逐字**出现，否则 preview 报 `evidence`。严禁写入客户名、真实域名/内网地址、密钥或业务数据。
 - **wiki 页面**：`raw` 列本次 inbox 路径（不删原有），刷新 `created`/`updated`；一律用相对路径 Markdown 链接（不用 `[[...]]`）；若 `wiki/projects/` 有对应项目枢纽页，一并更新其链接进草稿。
 - **互链**：本页与相关页互加 `## 相关`（`- [标题](../<目录>/<文件>.md) — 一句话原因`），相关页除 `## 相关` 与 `updated` 外一字不改；无相关页面时不写此节并在汇报说明。
