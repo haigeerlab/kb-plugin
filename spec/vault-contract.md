@@ -74,7 +74,7 @@
 
 ### inbox 条目
 
-文件名 `inbox/YYYY-MM-DD-<slug>.md`；frontmatter 包括 `captured`（日期）、`source`（`session` / `delegate` / `manual`）、`host`（`claude-code` / `codex` / `unknown`），以及可选的 `project`（代号）。正文是自由文本。
+文件名 `inbox/YYYY-MM-DD-<slug>.md`；frontmatter 包括 `captured`（日期）、`source`（`session` / `delegate` / `manual`）、`host`（`claude-code` / `codex` / `agy` / `unknown`），以及可选的 `project`（代号）。正文是自由文本。
 
 ### index.md 与 log.md
 

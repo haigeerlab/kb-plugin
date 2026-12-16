@@ -12,7 +12,7 @@ description: 从当前会话提炼一条已验证经验或技术决策，经脱�
 
 ## 执行步骤
 1. **定位与选条**：按需读 `references/locate-plugin-root.md` 取得 `$ROOT`，在同 shell 跑 `python3 -B "$ROOT/scripts/kb.py" doctor --json` 取 `$VAULT`；从会话提取 1 条已验证经验（多条让用户挑一；未验证须标注；已被覆盖则按“没有新内容”记 inbox/log）。
-2. **读规范、检索与写草稿**：读 `$VAULT/SCHEMA.md` 与 `index.md`；**详细检索与模板规范见 `references/save-guide.md`**（首次撰写请按需读取）。在 `$DRAFT`（`mktemp -d`）写齐 inbox 摘录（`host` 限 `claude-code`/`codex`/`unknown`）、wiki、互链、index 与 log。
+2. **读规范、检索与写草稿**：读 `$VAULT/SCHEMA.md` 与 `index.md`；**详细检索与模板规范见 `references/save-guide.md`**（首次撰写请按需读取）。在 `$DRAFT`（`mktemp -d`）写齐 inbox 摘录（`host` 限 `claude-code`/`codex`/`agy`/`unknown`）、wiki、互链、index 与 log。
 3. **预览并等确认**：
    ```bash
    python3 -B "$ROOT/scripts/kb.py" save preview "$DRAFT"

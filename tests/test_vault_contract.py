@@ -178,6 +178,19 @@ class ContractTests(VaultTestCase):
         found = checks.check_callout(self.vault())
         self.assertEqual(len(found), 3, found)
 
+    def test_inbox_host_accepts_agy_and_rejects_invalid(self):
+        path = 'inbox/2026-01-01-example.md'
+        original = (self.root / path).read_text(encoding='utf-8')
+        for host in ('claude-code', 'codex', 'agy', 'unknown'):
+            with self.subTest(host=host):
+                (self.root / path).write_text(original.replace('host: unknown', f'host: {host}'), encoding='utf-8')
+                self.assertEqual(checks.check_inbox(self.vault()), [])
+        (self.root / path).write_text(original.replace('host: unknown', 'host: other'), encoding='utf-8')
+        found = checks.check_inbox(self.vault())
+        self.assertEqual([(f.code, f.path, f.line, f.message) for f in found],
+                         [('inbox', path, 4, 'host 必须是 claude-code、codex、agy 或 unknown')])
+        (self.root / path).write_text(original, encoding='utf-8')
+
 
 if __name__ == '__main__':
     unittest.main()
