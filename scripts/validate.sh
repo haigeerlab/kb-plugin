@@ -20,6 +20,8 @@ echo "== 清单检查"
 python3 -B scripts/check-manifests.py
 echo "== 本机路径检查"
 python3 -B scripts/check_local_paths.py
+echo "== 增量品味与防膨胀检查"
+python3 -B scripts/check_hygiene.py --diff
 
 tests=ALL
 if [ "$quick" -eq 1 ]; then
@@ -79,4 +81,6 @@ for name, elapsed, _, _, _ in sorted(results, key=lambda r: r[1], reverse=True)[
 if failed:
     sys.exit(1)
 PY
+echo "== 体量与测试膨胀显影"
+python3 -B scripts/check_hygiene.py --all --warn-only
 echo "全部检查通过"
