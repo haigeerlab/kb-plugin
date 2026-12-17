@@ -19,6 +19,7 @@ class SelectTestsTest(unittest.TestCase):
         self.assertEqual(self.select('tests/test_markdown.py'), ['test_markdown'])
 
     def test_script_maps_to_its_test(self):
+        self.assertEqual(self.select('scripts/check_hygiene.py'), ['test_check_hygiene'])
         self.assertEqual(self.select('scripts/check_local_paths.py'), ['test_local_paths'])
         self.assertEqual(self.select('scripts/select_tests.py'), ['test_select_tests'])
 
