@@ -33,7 +33,7 @@
 
 | Claude Code | Codex | Antigravity (AGY) |
 |---|---|---|
-| `claude plugin marketplace add haigeerlab/kb-plugin` | `codex plugin marketplace add haigeerlab/kb-plugin --ref v0.1.4` | `agy plugin install <local-clone>/plugins/kb` |
+| `claude plugin marketplace add haigeerlab/kb-plugin` | `codex plugin marketplace add haigeerlab/kb-plugin --ref v0.1.5` | `agy plugin install <local-clone>/plugins/kb` |
 | `claude plugin install kb@kb-marketplace` | `codex plugin add kb@kb-marketplace` | Or link/copy `plugins/kb` to `~/.gemini/config/plugins/kb` |
 | Open a new session to use `/kb:*` | Installation copies into a cache; rerun `codex plugin add` after source edits | Natively loads `plugins/kb/.antigravity-plugin/plugin.json`, `skills/`, and `scripts/` |
 

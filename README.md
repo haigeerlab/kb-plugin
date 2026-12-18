@@ -33,7 +33,7 @@
 
 | Claude Code | Codex | Antigravity（AGY） |
 |---|---|---|
-| `claude plugin marketplace add haigeerlab/kb-plugin` | `codex plugin marketplace add haigeerlab/kb-plugin --ref v0.1.4` | `agy plugin install <本地克隆>/plugins/kb` |
+| `claude plugin marketplace add haigeerlab/kb-plugin` | `codex plugin marketplace add haigeerlab/kb-plugin --ref v0.1.5` | `agy plugin install <本地克隆>/plugins/kb` |
 | `claude plugin install kb@kb-marketplace` | `codex plugin add kb@kb-marketplace` | 或将 `plugins/kb` 链接／复制到 `~/.gemini/config/plugins/kb` |
 | 安装后打开新会话即可使用 `/kb:*` | 安装会复制到缓存；改源码后需重跑 `codex plugin add` 并重开会话 | 原生加载 `plugins/kb/.antigravity-plugin/plugin.json`、`skills/` 与 `scripts/` |
 
