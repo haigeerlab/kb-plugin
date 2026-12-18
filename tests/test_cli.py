@@ -403,6 +403,33 @@ class CliTests(unittest.TestCase):
             self.assertTrue(any(line.startswith('通过：') and filename in line
                                 for line in result.stdout.splitlines()))
 
+    def test_permission_errors_mention_sandbox_hint(self):
+        import errno
+        from unittest.mock import patch
+
+        sys.path.insert(0, str(CLI.parent))
+        import kblib
+        from kblib import config as kb_config
+
+        self.write_config({'version': 1, 'vault': str(self.vault)})
+        eperm = PermissionError(errno.EPERM, 'Operation not permitted')
+
+        with patch.object(Path, 'read_text', side_effect=eperm):
+            with self.assertRaises(kb_config.VaultNotConfigured) as cfg_err:
+                kb_config.resolve_vault(self.env)
+            self.assertIn('权限', str(cfg_err.exception))
+            self.assertIn('沙箱', str(cfg_err.exception))
+            with self.assertRaises(kblib.KbError) as opt_err:
+                kb_config.read_optional_text(self.config.parent / 'blocklist.txt')
+            self.assertIn('权限', str(opt_err.exception))
+            self.assertIn('沙箱', str(opt_err.exception))
+
+        with patch.object(Path, 'exists', side_effect=eperm):
+            with self.assertRaises(kb_config.VaultNotConfigured) as vault_err:
+                kb_config.resolve_vault(self.env)
+            self.assertIn('权限', str(vault_err.exception))
+            self.assertIn('沙箱', str(vault_err.exception))
+
 
 if __name__ == "__main__":
     unittest.main()
