@@ -26,6 +26,8 @@ def read_optional_text(path: Path) -> str:
         return path.read_text(encoding='utf-8')
     except FileNotFoundError:
         return ''
+    except PermissionError:
+        raise KbError('无权限读取脱敏配置文件（可能受宿主沙箱限制，请检查文件权限或在沙箱外重试）') from None
     except (OSError, UnicodeError):
         raise KbError('无法读取脱敏配置文件，需要可读取的 UTF-8 文本') from None
 
@@ -66,6 +68,8 @@ def resolve_vault(environ: Mapping[str, str] = os.environ) -> Path:
         raw = path.read_text(encoding="utf-8")
     except FileNotFoundError:
         raise configuration_error(path, "未找到配置文件") from None
+    except PermissionError:
+        raise configuration_error(path, "无权限读取配置文件（可能受宿主沙箱限制，请检查文件权限或在沙箱外重试）") from None
     except (OSError, UnicodeError):
         raise configuration_error(path, "无法读取配置文件（需要 UTF-8 文本）") from None
     try:
@@ -87,6 +91,8 @@ def resolve_vault(environ: Mapping[str, str] = os.environ) -> Path:
             raise configuration_error(path, f"知识库目录不存在：{vault}")
         if not vault.is_dir():
             raise configuration_error(path, f"知识库路径不是目录：{vault}")
+    except PermissionError:
+        raise configuration_error(path, "无权限访问知识库目录（可能受宿主沙箱限制，请检查目录权限或在沙箱外重试）") from None
     except (OSError, ValueError):
         raise configuration_error(path, "无法检查 vault 目录") from None
     return vault
