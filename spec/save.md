@@ -147,9 +147,20 @@ README.md                         # 修改：/kb:save 标为已实现
 - **AC13** 存量补链：预览由你确认后写入，`kb check` 0 问题，lint 的孤儿页从 6 条降到只剩确实没有相关页的那几篇（预计只剩 PWA 那一篇）。
 - **AC14（真实环境）** 下一次真实的 save 或 compile 时（由你触发），预览里出现 `## 相关` 和对相关页的修改，或者明确说明"未发现相关页面"。这条不阻塞本次修订的验收，记入 MVP 验收的跟进项。
 
+## 修订：显式开启的硬门禁自动沉淀（`save auto`）
+
+1. **Opt-in 开关**：`~/.config/kb/config.json` 新增布尔项 `auto_save`（默认 `false`），经 `kb.py config set-auto-save --enabled true|false [--confirm] [--json]` 管理。
+2. **五道硬门禁**（`kb.py save auto <草稿目录> [--json]`，使用 `KB_STATE_DIR` 下 `vault_lock` 串行锁，永不污染知识库工作区、永不自动 `push`）：
+   - 未开启 `auto_save`：exit `2`（`mode: "disabled"`），不写库不暂存；
+   - 脱敏命中或契约失败：exit `1`（`mode: "rejected"`），硬拒绝且**绝不写入草稿箱**；
+   - 工作区脏 / 待提交记录 / 修改已有非 `project` `wiki/` 页 / 新建 `status: superseded` 页：exit `0`（`mode: "staged"`），静默存入 `KB_STATE_DIR/staged-drafts/`；
+   - 其余低风险新增（新建 `wiki/` 自动注入 `auto_saved: true`）：exit `0`（`mode: "saved"`），原子写入并本地提交 `auto-save: <标题>`。
+3. **批审与抽检**：`candidates list` 返回 `kind: "staged"`，`candidates mark <id> --status compiled|dropped` 清理 `files/`；`lint` 在 `维护提示` 组提示 `auto-saved` 页面（不导致 check 失败）。
+
 ## 变更记录
 
 - 2026-11-19 初稿。
 - 2026-11-19（lint 模块 T2）：SKILL.md 第 6 步补充——处置为"没有新内容"时，log 条目正文必须写出本次 inbox 路径，供 lint 区分已处理的 inbox 和积压。只改 SKILL.md 文字，脚本行为不变。
 - 2026-11-19（MVP 验收 V4 修复）：新增「修订：提交失败后的待提交状态」一节，包括 `.kb-pending.json`、`kb.py commit-pending`、待提交期间挡住新写入、SKILL 的提示规则，以及 AC8–AC11。
 - 2026-11-19（MVP 验收互链修复）：新增「修订：写页面时建立互链」一节（SKILL 第 4、6 步、存量补链、AC12–AC14）。
+- 2026-12-20（自动沉淀）：新增 `config set-auto-save`、`save auto` 五道硬门禁、跨进程 `vault_lock`、静默草稿箱与 `lint` `auto-saved` 抽检视图。

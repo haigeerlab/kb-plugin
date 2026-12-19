@@ -6,8 +6,8 @@ description: 从当前会话提炼一条已验证经验或技术决策，经脱�
 # 把这条经验存进 kb
 
 **三条硬约束（先于一切）：**
-1. **只写草稿，严禁直接改库**：写入一律经 `kb.py save apply`。
-2. **未获本轮针对预览的明确同意，绝不 apply**（泛泛“继续/好的”不算）。
+1. **只写草稿，严禁直接改库**：写入一律经 `kb.py save apply`（或显式开启 `auto_save` 后的 `kb.py save auto`）。
+2. **默认未获本轮预览明确同意绝不 apply**；仅当本机配置 `auto_save: true` 且走自动化回流时才可调用 `kb.py save auto "$DRAFT" --json`（五道硬门禁：低风险新增页直写并标 `auto_saved: true`，超边界静默暂存草稿箱，永不 push）。
 3. **脱敏命中不绕过**：改写抽象描述重 preview；误报由用户自行加入 `redaction-allow.txt`。
 
 ## 执行步骤
@@ -23,3 +23,6 @@ description: 从当前会话提炼一条已验证经验或技术决策，经脱�
    python3 -B "$ROOT/scripts/kb.py" save apply "$DRAFT" --confirm <指纹>
    ```
    - `3` 回到预览；若报“文件已写入但提交失败”或“有待提交记录”，原样把 `commit-pending` 命令转告用户执行（**严禁自跑 git add/commit**）。成功后汇报提交号并清理临时 `$DRAFT`（不 push）。
+5. **自动沉淀模式（仅本机 `auto_save: true` 时）**：
+   - 运行 `python3 -B "$ROOT/scripts/kb.py" save auto "$DRAFT" --json`（勿顺手改其他非 `project` 既有 `wiki/` 页以便走低风险直写）。
+   - `saved`（exit `0`）报提交号并删 `$DRAFT`；`staged`（exit `0`）报 `staged_id` 与原因（已静默暂存供后续 `/kb:compile`）；`rejected`（exit `1`）脱敏或契约未过，未写库亦未暂存；`disabled`（exit `2`）退回步骤 3 预览确认。

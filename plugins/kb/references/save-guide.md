@@ -45,3 +45,10 @@ DRAFT="$(mktemp -d "${TMPDIR:-/tmp}/kb-save-XXXXXX")"
 - **互链**：本页与相关页互加 `## 相关`（`- [标题](../<目录>/<文件>.md) — 一句话原因`），相关页除 `## 相关` 与 `updated` 外一字不改；无相关页面时不写此节并在汇报说明。
 - **index.md**：复制 `$VAULT/index.md` 进草稿，在对应类型一节增补 `- [标题](wiki/<目录>/<文件>.md) — 一句话摘要 · YYYY-MM-DD`。
 - **log.md**：复制 `$VAULT/log.md` 进草稿，末尾追加 `## [YYYY-MM-DD] save | 标题` 与处置说明（"没有新内容"时必须写出本次 inbox 路径）。
+
+## 4. 自动沉淀（`save auto`，需本机显式开启 `auto_save: true`）
+
+- 仅当 `~/.config/kb/config.json` 中 `auto_save: true`（默认 `false`）时生效，由 `kb.py config set-auto-save --enabled true --confirm` 开启。
+- **低风险直写**：新建 `inbox/` + 新建 `wiki/` 页（自动写入 `auto_saved: true`，供 `kb.py lint` 抽检确认）+ 可选更新 `wiki/projects/` 枢纽页、`index.md`、`log.md`；本地 `auto-save:` 提交，永不 push。
+- **硬拒绝（exit `1`）**：脱敏命中或契约校验失败时直接拒绝，**绝不写入草稿箱**。
+- **静默暂存（exit `0`，`mode: "staged"`）**：修改已有非 `project` `wiki/` 页、新建 `status: superseded` 页、或工作区有未提交改动/待提交记录时，将已替换代号且过脱敏的草稿静默存入 `KB_STATE_DIR/staged-drafts/`，供 `/kb:compile` 后续批审。

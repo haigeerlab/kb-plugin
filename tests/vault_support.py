@@ -22,7 +22,7 @@ class VaultTestCase(unittest.TestCase):
         shutil.copytree(ROOT / 'tests/fixtures/vaults/valid', self.root)
         self.config = self.base / 'config.json'
         self.config.write_text(json.dumps({'version': 1, 'vault': str(self.root)}), encoding='utf-8')
-        self.env = dict(os.environ, KB_CONFIG=str(self.config))
+        self.env = dict(os.environ, KB_CONFIG=str(self.config), KB_STATE_DIR=str(self.base / 'state'))
         self.git('init', '-q')
         self.git('add', '.')
         self.git('commit', '-qm', '测试知识库基线')

@@ -100,7 +100,7 @@ python3 -B <plugin-root>/scripts/kb.py doctor
 
 - **默认脱敏与隐私边界**：每次 `save` / `compile` 写入前都会运行 `redact` 扫描密钥、IPv4、内网主机名、邮箱与本地 `blocklist.txt`，并按 `aliases.json` 将项目真名替换为代号；两份敏感词表均只存在 `~/.config/kb/` 本机目录，绝不进入知识库 Git 提交。
 - **本机配置目录**：`~/.config/kb/config.json` 记录知识库绝对路径（测试可用 `KB_CONFIG` 完全隔离）；可运行 `kb.py config init-redaction --confirm` 生成 `0600` 脱敏规则模板。
-- **两段确认与结构化输出**：`set-vault`、`init`、`save`、`compile` 与 `lint fix` 默认只输出预览与 16 位指纹，显式传入 `--confirm` 才原子写入并做本地 Git 提交（从不自动 `push`）；全部核心子命令均支持 `--json`。
+- **两段确认与可选门禁自动沉淀**：`set-vault`、`init`、`save`、`compile` 与 `lint fix` 默认只输出预览与 16 位指纹，显式传入 `--confirm` 才原子写入并做本地 Git 提交（从不自动 `push`）；若本机显式开启 `auto_save: true`（`kb.py config set-auto-save --enabled true --confirm`），`kb.py save auto <草稿目录>` 可对低风险新增页过五道硬门禁直写并打 `auto_saved: true`（超边界静默暂存草稿箱，脱敏命中硬拒绝且不暂存）；全部核心子命令均支持 `--json`。
 - **Git 身份前提**：若本机配置了 `user.useConfigOnly = true` 与 `includeIf`，请将知识库目录放在被规则覆盖的目录下（如 `~/projects/`），否则写入后本地提交会报 `Author identity unknown`。
 - **卸载提示**：卸载宿主插件（`claude plugin uninstall kb@kb-marketplace`、`codex plugin remove kb@kb-marketplace`、`agy plugin uninstall kb`）**不会删除你的知识库或 `~/.config/kb/config.json`**；详细命令见 [CLI 与运维参考](docs/cli-reference.md#卸载)。
 

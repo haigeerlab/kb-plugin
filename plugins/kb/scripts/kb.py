@@ -11,11 +11,11 @@ import os
 from pathlib import Path
 import sys
 
-from kblib import KbError, candidates, capture, delegate_lessons, semantic
+from kblib import KbError, auto_save as auto_save_mod, candidates, capture, delegate_lessons, semantic
 from kblib.ask import search
 from kblib.compile import compile as compile_draft
 from kblib.config import (config_path, init_redaction, load_aliases, load_blocklist, read_optional_text,
-                          resolve_vault, set_vault, set_capture)
+                          resolve_vault, set_auto_save, set_vault, set_capture)
 from kblib.doctor import diagnose
 from kblib.checks import check as check_vault
 from kblib.init import initialize
@@ -46,6 +46,8 @@ class ChineseParser(argparse.ArgumentParser):
             "kb.py redact <文件|-> [--json | --apply-aliases]；"
             "kb.py save preview <草稿目录> [--json]；"
             "kb.py save apply <草稿目录> --confirm <指纹> [--json]；"
+            "kb.py save auto <草稿目录> [--json]；"
+            "kb.py config set-auto-save --enabled true|false [--confirm] [--json]；"
             "kb.py candidates add|list|show|mark|scan-delegate …；"
             "kb.py capture status [--json]；kb.py capture hook；"
             "kb.py config set-capture --enabled true|false [--min-user-messages N] [--ignore-dir 路径 ...] [--confirm] [--json]；"
@@ -80,6 +82,10 @@ def build_parser():
                         help='排除目录前缀；不传保留原值，仅传选项清空列表')
     setter.add_argument('--confirm', action='store_true', help='确认写入配置；默认只预览')
     setter.add_argument('--json', action='store_true', help='输出 JSON 对象')
+    auto_setter = actions.add_parser('set-auto-save', help='预览或写入自动沉淀开关配置')
+    auto_setter.add_argument('--enabled', required=True, choices=('true', 'false'), help='是否开启自动沉淀')
+    auto_setter.add_argument('--confirm', action='store_true', help='确认写入配置；默认只预览')
+    auto_setter.add_argument('--json', action='store_true', help='输出 JSON 对象')
     collector = commands.add_parser('capture', help='会话结束静默采集与状态查询')
     actions = collector.add_subparsers(dest='action', required=True, metavar='采集命令')
     actions.add_parser('hook', help='从标准输入读取 SessionEnd，静默记录候选指针')
@@ -106,6 +112,10 @@ def build_parser():
         apply.add_argument('draft', metavar='草稿目录', help='已经预览并确认的草稿目录')
         apply.add_argument('--confirm', required=True, metavar='指纹', help='用户确认的预览指纹')
         apply.add_argument('--json', action='store_true', help='输出 JSON 对象')
+        if operation == 'save':
+            auto_cmd = actions.add_parser('auto', help='按五道硬门禁自动沉淀，超边界静默暂存')
+            auto_cmd.add_argument('draft', metavar='草稿目录', help='镜像知识库相对路径的草稿目录')
+            auto_cmd.add_argument('--json', action='store_true', help='输出 JSON 对象')
     pending = commands.add_parser('commit-pending', help='核对待提交文件与全部契约后完成本地提交')
     pending.add_argument('--json', action='store_true', help='输出 JSON 对象')
     asker = commands.add_parser('ask', help='只读检索知识库')
@@ -245,8 +255,11 @@ def main(argv=None):
             else:
                 result = candidates.mark(args.id, args.status)
         elif args.command in ('save', 'compile'):
-            publish = save if args.command == 'save' else compile_draft
-            result, exit_code = publish(args.draft, args.confirm if args.action == 'apply' else None)
+            if args.command == 'save' and args.action == 'auto':
+                result, exit_code = auto_save_mod.auto_save(args.draft)
+            else:
+                publish = save if args.command == 'save' else compile_draft
+                result, exit_code = publish(args.draft, args.confirm if args.action == 'apply' else None)
         elif args.command == 'commit-pending':
             result, exit_code = commit_pending()
         elif args.command == 'lint':
@@ -262,6 +275,8 @@ def main(argv=None):
             result = capture.status()
         elif args.command == 'config' and args.action == 'set-capture':
             result = set_capture(args.enabled == 'true', args.min_user_messages, args.ignore_dir, args.confirm)
+        elif args.command == 'config' and args.action == 'set-auto-save':
+            result = set_auto_save(args.enabled == 'true', args.confirm)
         elif args.command == 'config' and args.action == 'init-redaction':
             result = init_redaction(args.confirm)
         else:
@@ -281,7 +296,8 @@ def main(argv=None):
             result = empty_pending_result()
             result['error'] = message
         elif command in ('save', 'compile'):
-            result = empty_save_result(len(argv) > 1 and argv[1] == 'apply')
+            result = (auto_save_mod._empty_result() if command == 'save' and len(argv) > 1 and argv[1] == 'auto'
+                      else empty_save_result(len(argv) > 1 and argv[1] == 'apply'))
             result['findings'] = [{'code': 'config' if '用法' not in message else 'usage',
                                    'path': '.', 'line': 1, 'message': message}]
         elif command == 'lint':
@@ -321,21 +337,24 @@ def main(argv=None):
         else:
             print(result['error'], file=sys.stderr)
     elif command in ('save', 'compile'):
-        label = '保存' if command == 'save' else '编译'
-        for finding in result['findings']:
-            print(f"{finding['path']}:{finding['line']} [{finding['code']}] {finding['message']}")
-        if result['ok']:
-            for key, change_label in (('created', '新建'), ('modified', '修改')):
-                for path in result[key]:
-                    print(f'{change_label}：{path}')
-            if 'commit' in result:
-                print(f"{label}成功，已本地提交：{result['commit']}")
-            else:
-                print(f"已替换 {result['replaced_aliases']} 处项目代号。")
-                print(result['diff'], end='')
-                print(f"预览指纹：{result['fingerprint']}\n校验通过；确认后运行 {command} apply <草稿目录> --confirm {result['fingerprint']}。")
+        if command == 'save' and len(argv) > 1 and argv[1] == 'auto':
+            auto_save_mod.print_auto_save(result)
         else:
-            print(label + '失败，未完成' + label + '。')
+            label = '保存' if command == 'save' else '编译'
+            for finding in result['findings']:
+                print(f"{finding['path']}:{finding['line']} [{finding['code']}] {finding['message']}")
+            if result['ok']:
+                for key, change_label in (('created', '新建'), ('modified', '修改')):
+                    for path in result[key]:
+                        print(f'{change_label}：{path}')
+                if 'commit' in result:
+                    print(f"{label}成功，已本地提交：{result['commit']}")
+                else:
+                    print(f"已替换 {result['replaced_aliases']} 处项目代号。")
+                    print(result['diff'], end='')
+                    print(f"预览指纹：{result['fingerprint']}\n校验通过；确认后运行 {command} apply <草稿目录> --confirm {result['fingerprint']}。")
+            else:
+                print(label + '失败，未完成' + label + '。')
     elif exit_code == 2:
         print(result["error"], file=sys.stderr)
     elif command == 'lint':

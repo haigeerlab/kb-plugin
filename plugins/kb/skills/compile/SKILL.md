@@ -13,7 +13,7 @@ description: 仅用于个人 kb 知识库整理（非代码编译）：批量整
 
 ## 执行步骤
 1. **定位**：按需读 `references/locate-plugin-root.md` 得 `$ROOT`，跑 `python3 -B "$ROOT/scripts/kb.py" doctor --json` 得 `$VAULT`（并读 `SCHEMA.md` / `index.md`）。
-2. **列清单（第 1 次决定）**：按需读 `references/compile-guide.md`；跑 `candidates list --json`（前置 `candidates scan-delegate` 兜底）并逐项读取 inbox 或 `candidates show <id>`，给出编号、来源、摘要与建议（编译/丢弃/先留着），等用户挑选。
+2. **列清单（第 1 次决定）**：按需读 `references/compile-guide.md`；跑 `candidates list --json`（前置 `candidates scan-delegate` 兜底，含 `inbox`、会话、`delegate` 与 `staged` 暂存草稿）并逐项核对，给出编号、来源、摘要与建议（编译/丢弃/先留着），等用户挑选。
 3. **写草稿与首项预览（第 2 次决定）**：按 `references/compile-guide.md` 写各独立 `$DRAFT`，对第一项跑：
    ```bash
    python3 -B "$ROOT/scripts/kb.py" compile preview "$DRAFT"

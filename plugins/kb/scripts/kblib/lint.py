@@ -15,7 +15,7 @@ GROUPS = (
     ('导航断裂', ('link', 'index')),
     ('内容可信度', ('evidence', 'raw-ref', 'callout', 'immutable', 'redaction')),
     ('格式', ('frontmatter', 'sections', 'filename', 'inbox', 'log', 'schema-version')),
-    ('维护提示', ('orphan', 'stale', 'backlog')),
+    ('维护提示', ('orphan', 'stale', 'backlog', 'auto-saved')),
 )
 
 
@@ -51,6 +51,9 @@ def maintenance_hints(vault, stale_days):
             if age > stale_days:
                 hints.append(checks.Finding('stale', doc.path, fm.lines.get('updated', 1),
                                             f'距上次更新 {age} 天，超过 {stale_days} 天，建议复查'))
+        if fm.data.get('auto_saved') is True:
+            hints.append(checks.Finding('auto-saved', doc.path, fm.lines.get('auto_saved', 1),
+                                        '自动沉淀页面，建议定期抽检并在确认后移除 auto_saved 标记'))
     return hints + inbox_backlog(vault)
 
 

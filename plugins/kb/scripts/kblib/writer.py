@@ -1,8 +1,10 @@
 """Shared validation, preview fingerprints and atomic vault publishing."""
 
+import contextlib
 from dataclasses import asdict, replace
 from datetime import datetime
 import difflib
+import fcntl
 import hashlib
 import json
 import os
@@ -12,6 +14,7 @@ import shutil
 import shlex
 import stat
 import tempfile
+import threading
 
 from . import KbError, checks
 from .config import load_blocklist, read_optional_text, resolve_vault
@@ -47,6 +50,51 @@ def reject_pending(root):
     pending = root / PENDING_FILE
     if pending.exists() or pending.is_symlink():
         raise WriteError('知识库有待提交记录，请先运行：' + pending_command(), 'pending')
+
+
+_VAULT_LOCK_DEPTH = threading.local()
+
+
+@contextlib.contextmanager
+def vault_lock(root, environ=os.environ):
+    """Serialize vault write/commit critical sections outside the vault directory."""
+    state_dir = Path(environ.get('KB_STATE_DIR') or '~/.local/state/kb').expanduser()
+    if state_dir.resolve().is_relative_to(Path(root).resolve()):
+        raise WriteError('KB_STATE_DIR 不能位于知识库目录内', 'lock')
+    digest = hashlib.sha256(str(Path(root).resolve()).encode('utf-8')).hexdigest()[:12]
+    lock_path = state_dir / f'.kb-vault-{digest}.lock'
+    depths = getattr(_VAULT_LOCK_DEPTH, 'depths', None)
+    if depths is None:
+        depths = {}
+        _VAULT_LOCK_DEPTH.depths = depths
+    key = str(lock_path.resolve())
+    depth = depths.get(key, 0)
+    if depth > 0:
+        depths[key] = depth + 1
+        try:
+            yield
+        finally:
+            depths[key] = depth
+        return
+    descriptor = None
+    try:
+        state_dir.mkdir(parents=True, exist_ok=True)
+        flags = os.O_CREAT | os.O_RDWR | getattr(os, 'O_NOFOLLOW', 0)
+        descriptor = os.open(lock_path, flags, 0o600)
+        fcntl.flock(descriptor, fcntl.LOCK_EX)
+    except OSError:
+        if descriptor is not None:
+            os.close(descriptor)
+        raise WriteError('无法锁定知识库状态目录，请检查路径与权限', 'lock') from None
+    depths[key] = 1
+    try:
+        yield
+    finally:
+        depths[key] = 0
+        try:
+            fcntl.flock(descriptor, fcntl.LOCK_UN)
+        finally:
+            os.close(descriptor)
 
 
 def state(root):
@@ -276,19 +324,20 @@ def commit_pending():
     blocklist = load_blocklist()
     root = resolve_vault().resolve()
     try:
-        record = _read_pending(root)
-        result['files'] = sorted(record['files'])
-        state(root)
-        _verify_pending(root, record['files'])
-        result['findings'] = [asdict(f) for f in checks.check(Vault.load())]
-        if result['findings']:
-            raise WriteError('知识库全量检查未通过，请先处理检查问题；待提交记录已保留')
-        # Recheck after the full scan so changes made during checks are refused.
-        _verify_pending(root, record['files'])
-        result['commit'] = commit(root, result['files'], record['message'])
-        (root / PENDING_FILE).unlink()
-        result['ok'] = True
-        exit_code = 0
+        with vault_lock(root):
+            record = _read_pending(root)
+            result['files'] = sorted(record['files'])
+            state(root)
+            _verify_pending(root, record['files'])
+            result['findings'] = [asdict(f) for f in checks.check(Vault.load())]
+            if result['findings']:
+                raise WriteError('知识库全量检查未通过，请先处理检查问题；待提交记录已保留')
+            # Recheck after the full scan so changes made during checks are refused.
+            _verify_pending(root, record['files'])
+            result['commit'] = commit(root, result['files'], record['message'])
+            (root / PENDING_FILE).unlink()
+            result['ok'] = True
+            exit_code = 0
     except KbError as error:
         result['error'] = mask_text(str(error), blocklist)
         exit_code = error.exit_code
@@ -308,7 +357,30 @@ def masked(result, blocklist):
         result[key] = [mask_text(path, blocklist) for path in result[key]]
     if 'diff' in result:
         result['diff'] = mask_text(result['diff'], blocklist)
+    if 'reasons' in result:
+        result['reasons'] = [mask_text(r, blocklist) for r in result['reasons']]
     return result
+
+
+def write_and_commit(root, paths, content, message, operation, token, blocklist):
+    """Atomically write vault files and commit, recording PENDING_FILE if git commit fails."""
+    atomic_write(root, {path: content[path] for path in paths})
+    try:
+        return commit(root, paths, message)
+    except (WriteError, OSError) as error:
+        record = {'schema': 1, 'operation': 'lint' if operation == 'lint fix' else operation,
+                  'message': message,
+                  'files': {path: hashlib.sha256((root / path).read_bytes()).hexdigest()
+                            for path in paths},
+                  'fingerprint': token, 'created': datetime.now().astimezone().isoformat()}
+        try:
+            atomic_write(root, {PENDING_FILE: json.dumps(record, ensure_ascii=False, indent=2) + '\n'})
+        except (WriteError, OSError):
+            raise error
+        reason = mask_text(str(error), blocklist)
+        raise WriteError('文件已写入但提交失败（原因：' + reason + '，已打码）；'
+                         '已保留写入文件与暂存状态；已记录待提交，请在可写 .git 的环境运行：'
+                         + pending_command()) from None
 
 
 def publish(root, initial_state, originals, content, confirm, result, blocklist,
@@ -341,23 +413,7 @@ def publish(root, initial_state, originals, content, confirm, result, blocklist,
     if applying:
         paths = sorted(created + modified)
         message = commit_message(content, paths)
-        atomic_write(root, {path: content[path] for path in paths})
-        try:
-            result['commit'] = commit(root, paths, message)
-        except (WriteError, OSError) as error:
-            record = {'schema': 1, 'operation': 'lint' if operation == 'lint fix' else operation,
-                      'message': message,
-                      'files': {path: hashlib.sha256((root / path).read_bytes()).hexdigest()
-                                for path in paths},
-                      'fingerprint': token, 'created': datetime.now().astimezone().isoformat()}
-            try:
-                atomic_write(root, {PENDING_FILE: json.dumps(record, ensure_ascii=False, indent=2) + '\n'})
-            except (WriteError, OSError):
-                raise error
-            reason = mask_text(str(error), blocklist)
-            raise WriteError('文件已写入但提交失败（原因：' + reason + '，已打码）；'
-                             '已保留写入文件与暂存状态；已记录待提交，请在可写 .git 的环境运行：'
-                             + pending_command()) from None
+        result['commit'] = write_and_commit(root, paths, content, message, operation, token, blocklist)
     else:
         result.update(fingerprint=token, diff=changes)
     return masked(result, blocklist), 0
