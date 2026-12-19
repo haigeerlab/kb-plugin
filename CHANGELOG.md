@@ -4,6 +4,14 @@
 
 ## [未发版]
 
+## [0.1.6] - 2026-12-20
+
+### 新增
+- 支持显式配置开启 `kb` 自动沉淀硬门禁直写（`kb config set-auto-save`、`kb save auto`）与静默草稿箱，并新增 `vault_lock` 写锁与 `kb lint` `auto-saved` 抽检提示（`#45`）。
+
+### 变更
+- 将 `.github/workflows/` 中的 `autopilot-hub` 工作流钉刺升级至 `6cf70d2` 并切 `t4-guard` 为 `statuses: write`（`#46`）。
+
 ## [0.1.5] - 2026-12-18
 
 ### 新增
