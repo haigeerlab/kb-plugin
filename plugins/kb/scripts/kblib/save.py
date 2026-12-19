@@ -1,6 +1,7 @@
 """Validate save drafts in an isolated repository before publishing them."""
 
 # Keep the os module available for callers injecting filesystem failures.
+import contextlib
 import os as os
 from pathlib import Path
 import stat
@@ -96,16 +97,18 @@ def _publish_draft(draft, confirm, operation):
     aliases = load_aliases()
     root = resolve_vault().resolve()
     try:
-        writer.reject_pending(root)
-        state = writer.state(root)
-        originals, content, count = _read_draft(draft, root, aliases, operation)
-        if operation == 'compile' and not any(path.startswith('inbox/') for path in content):
-            created, modified, _ = writer.diff(root, content)
-            if not any(path.startswith('wiki/') and path.endswith('.md') for path in created + modified):
-                raise SaveError('没有可写入的内容：compile 需要新建 inbox 或改动 wiki 页面', 'compile')
-        return writer.publish(root, state, originals, content, confirm, result, blocklist,
-                              config_path(), lambda text, paths: operation + ': ' + _title(text, paths),
-                              operation=operation, replaced_aliases=count)
+        lock_cm = writer.vault_lock(root) if applying else contextlib.nullcontext()
+        with lock_cm:
+            writer.reject_pending(root)
+            state = writer.state(root)
+            originals, content, count = _read_draft(draft, root, aliases, operation)
+            if operation == 'compile' and not any(path.startswith('inbox/') for path in content):
+                created, modified, _ = writer.diff(root, content)
+                if not any(path.startswith('wiki/') and path.endswith('.md') for path in created + modified):
+                    raise SaveError('没有可写入的内容：compile 需要新建 inbox 或改动 wiki 页面', 'compile')
+            return writer.publish(root, state, originals, content, confirm, result, blocklist,
+                                  config_path(), lambda text, paths: operation + ': ' + _title(text, paths),
+                                  operation=operation, replaced_aliases=count)
     except SaveError as error:
         result['ok'] = False
         result['findings'] = [{'code': error.code, 'path': error.path, 'line': 1, 'message': str(error)}]

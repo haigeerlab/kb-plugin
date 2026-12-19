@@ -207,6 +207,8 @@ def list_candidates(vault=None):
                                       and now - ended_at > timedelta(days=25)})
         if changed:
             _write_queue(rows, changed)
+        from . import auto_save
+        items.extend(auto_save.list_staged())
         return {'ok': True, 'items': items, 'expired': expired, 'corrupt_lines': corrupt}
 
 
@@ -220,6 +222,10 @@ def _find(rows, identifier):
 def mark(identifier, status):
     if status not in ('compiled', 'dropped'):
         raise KbError('候选状态只允许 compiled 或 dropped')
+    from . import auto_save
+    staged = auto_save.mark_staged(identifier, status)
+    if staged is not None:
+        return {'ok': True, 'staged': staged, 'corrupt_lines': []}
     with _state_lock(create=False):
         rows, corrupt = _read_queue()
         index, record = _find(rows, identifier)
@@ -331,13 +337,17 @@ def print_result(result, action, blocklist=()):
     if action == 'show':
         print(result['text'], end='')
     elif action in ('add', 'mark'):
-        record = result['candidate']
+        record = result.get('staged') or result['candidate']
         statuses = {'pending': '待处理', 'compiled': '已编译', 'dropped': '已丢弃', 'expired': '已过期'}
-        print(f"候选 {record['id']}：{statuses[record['status']]}。")
+        prefix = '暂存草稿' if 'staged' in result else '候选'
+        print(f"{prefix} {record['id']}：{statuses[record['status']]}。")
     else:
         for item in result['items']:
             if item['kind'] == 'inbox':
                 print('inbox 积压：' + mask_text(item['path'], blocklist))
+            elif item['kind'] == 'staged':
+                reason = '；'.join(item.get('reasons') or [])
+                print(mask_text(f"暂存草稿 {item['id']}：{item['title']}；{reason}；{item['draft_dir']}", blocklist))
             elif item.get('source') == 'delegate':
                 backend = item.get('backend')
                 tag = f"delegate/{backend}" if isinstance(backend, str) and backend else 'delegate'
