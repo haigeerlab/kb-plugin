@@ -147,6 +147,8 @@ def check_frontmatter(vault: Vault) -> list[Finding]:
         for key in ('tags', 'projects'):
             if key in fm.data and not _string_list(fm.data[key]):
                 report(key, key + ' 必须是字符串列表')
+        if 'auto_saved' in fm.data and type(fm.data['auto_saved']) is not bool:
+            report('auto_saved', 'auto_saved 必须是布尔值')
     return findings
 
 

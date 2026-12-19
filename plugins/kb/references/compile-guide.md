@@ -9,6 +9,7 @@ python3 -B "$ROOT/scripts/kb.py" candidates list --json
 
 逐项核对内容：
 - **inbox 积压**：完整读该 inbox 文件。
+- **暂存草稿（`kind: "staged"`）**：来自 `save auto` 超边界静默降级的已脱敏草稿；可直接读取其 `draft_dir` 内容，确认后传给 `compile preview/apply`（若 `log.md` 原为 `save` 可改为 `compile`），完成后 `candidates mark <id> --status compiled|dropped` 清理 `files/`。
 - **候选会话（`source: session`）**：`python3 -B "$ROOT/scripts/kb.py" candidates show <id>`。
 - **Codex 执行结果（`source: delegate`）**：用 `candidates show <id>` 查看状态、仓库、改动文件、失败命令与答复正文，重点提取“发现 / 原因 / 解法”及绕过方式；勿把派单需求本身当经验。
 

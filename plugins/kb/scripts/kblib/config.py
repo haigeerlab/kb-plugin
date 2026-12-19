@@ -229,3 +229,27 @@ def set_capture(enabled, min_user_messages=None, ignore_dirs=None, confirm=False
         except (OSError, UnicodeError):
             raise KbError(f'采集配置 {path}：无法写入配置文件，请检查路径与权限') from None
     return {'ok': True, 'config': str(path), 'content': content, 'written': confirm, 'error': None}
+
+
+def load_auto_save(environ: Mapping[str, str] = os.environ) -> bool:
+    data = _capture_config(environ)
+    value = data.get('auto_save', False)
+    if type(value) is not bool:
+        raise KbError('自动沉淀配置：auto_save 必须是布尔值')
+    return value
+
+
+def set_auto_save(enabled: bool, confirm: bool = False) -> dict:
+    if type(enabled) is not bool:
+        raise KbError('自动沉淀配置：auto_save 必须是布尔值')
+    path = config_path()
+    content = _capture_config(os.environ)
+    content.setdefault('version', 1)
+    content['auto_save'] = enabled
+    if confirm:
+        try:
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_text(json.dumps(content, ensure_ascii=False, indent=2) + '\n', encoding='utf-8')
+        except (OSError, UnicodeError):
+            raise KbError(f'自动沉淀配置 {path}：无法写入配置文件，请检查路径与权限') from None
+    return {'ok': True, 'config': str(path), 'content': content, 'written': confirm, 'error': None}

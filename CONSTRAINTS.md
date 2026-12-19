@@ -3,7 +3,7 @@
 ## 硬红线（MUST NOT）
 
 - 公开仓严禁提交真实本机路径、用户名或明文密钥；所有测试与校验只用虚构 fixture 并以临时 `KB_CONFIG` / `KB_STATE_DIR` / `KB_DELEGATE_DIR` 隔离，绝不读写真实知识库。
-- 知识库写入前必须经过 `redaction.py` 脱敏检测与用户预览确认，命中密钥或本地黑名单即拒绝写入。
+- 知识库写入前必须经过 `redaction.py` 脱敏检测，命中密钥或本地黑名单即拒绝写入（默认须经用户预览确认；仅当本机显式开启 `auto_save: true` 时允许低风险新增页经硬门禁直写并打 `auto_saved: true`，超边界静默暂存草稿箱，脱敏零容忍不变）。
 - 消费 `delegate` 结果文件严格只读，绝不修改 `delegate` 运行态或写入其目录。
 - `SessionEnd` 仅静默记录候选会话指针（路径与项目名），严禁复制或上传对话全文。
 - 发版流程已收敛至 `autopilot` `plugin_driver`，严禁回流已退场的旧版 `scripts/autopilot_release.py` 或 `.github/autopr/interface.yml`。
