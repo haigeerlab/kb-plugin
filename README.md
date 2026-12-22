@@ -33,7 +33,7 @@
 
 | Claude Code | Codex | Antigravity（AGY） |
 |---|---|---|
-| `claude plugin marketplace add haigeerlab/kb-plugin` | `codex plugin marketplace add haigeerlab/kb-plugin --ref v0.1.5` | `agy plugin install <本地克隆>/plugins/kb` |
+| `claude plugin marketplace add haigeerlab/kb-plugin` | `codex plugin marketplace add haigeerlab/kb-plugin --ref v0.1.6` | `agy plugin install <本地克隆>/plugins/kb` |
 | `claude plugin install kb@kb-marketplace` | `codex plugin add kb@kb-marketplace` | 或将 `plugins/kb` 链接／复制到 `~/.gemini/config/plugins/kb` |
 | 安装后打开新会话即可使用 `/kb:*` | 安装会复制到缓存；改源码后需重跑 `codex plugin add` 并重开会话 | 原生加载 `plugins/kb/.antigravity-plugin/plugin.json`、`skills/` 与 `scripts/` |
 
@@ -106,11 +106,12 @@ python3 -B <plugin-root>/scripts/kb.py doctor
 
 ## 进阶文档与开发参与
 
-- **CLI 参数、JSON 契约、脱敏三文件、候选队列与体检细则**：[CLI 与运维参考](docs/cli-reference.md)（[English](docs/cli-reference.en.md)）
+- **核心产品与架构文档**：[PRD](docs/PRD.md) · [架构设计](docs/ARCHITECTURE.md) · [术语与退出码字典](docs/GLOSSARY.md) · [状态机与核心流程](docs/FLOWS-AND-STATES.md) · [架构决策记录（ADR）](docs/decisions/README.md)
+- **CLI 参数、JSON 契约、脱敏三文件、候选队列与体检细则**：[CLI 与运维参考](docs/cli-reference.md)
 - **插件内置参考与接口契约**：[安装与自检指引](plugins/kb/references/setup-and-doctor.md) · [对外接口契约 (`interface.json`)](plugins/kb/references/interface.md)
 - **参与开发与测试验证**：[贡献指南](CONTRIBUTING.md)（[English](CONTRIBUTING.en.md)） · [安全政策](SECURITY.md) · [变更记录](CHANGELOG.md)
 
-> **使用者导航提示**：使用者只需看本页与 `docs/`（以及 `plugins/kb/references/`）；仓内 `spec/` 与 `tasks/` 为本仓研发规格与历史归档。
+> **使用者导航提示**：使用者只需看本页与 `docs/`（以及 `plugins/kb/references/`）；仓内 `spec/` 为本仓生效模块契约。
 
 ## 许可证
 

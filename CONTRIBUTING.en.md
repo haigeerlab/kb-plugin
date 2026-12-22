@@ -2,7 +2,7 @@
 
 [简体中文](CONTRIBUTING.md) | English
 
-Thank you for helping improve `kb-plugin`. Start with the [README](README.en.md) and the [CLI and Operations Reference](docs/cli-reference.en.md). The codebase uses Python 3.9+ standard library only with zero external runtime dependencies, and shell scripts stay compatible with macOS Bash 3.2.
+Thank you for helping improve `kb-plugin`. Start with the [README](README.en.md) and the [CLI and Operations Reference](docs/cli-reference.md) (in Chinese). The codebase uses Python 3.9+ standard library only with zero external runtime dependencies, and shell scripts stay compatible with macOS Bash 3.2.
 
 ## Privacy and safety boundaries
 
