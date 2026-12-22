@@ -1,8 +1,6 @@
 # kb CLI 与运维参考
 
-简体中文 | [English](cli-reference.en.md)
-
-本手册汇总 `kb-plugin` 的本地源码安装与缓存刷新、完整 `kb.py` CLI 参数、JSON 输出契约、退出码、脱敏三配置文件、`.kb-pending.json` 断点恢复、候选会话队列、自动采集、`delegate` 结果回流、确定性与语义体检细则，以及完整卸载说明。
+本手册汇总 `kb-plugin` 的本地源码安装与缓存刷新、完整 `kb.py` CLI 参数、JSON 输出契约、退出码、脱敏三配置文件、`.kb-pending.json` 断点恢复、自动沉淀（`auto_save`）、候选会话队列、自动采集、`delegate` 结果回流、确定性与语义体检细则，以及完整卸载说明。
 
 ## 本地源码安装与缓存刷新
 
@@ -58,7 +56,7 @@ python3 -B <plugin-root>/scripts/kb.py config set-vault /绝对路径/知识库 
 ```
 
 - 预览不会创建配置文件或其父目录，也不会覆盖已有配置。显式传入相对路径时，`set-vault` 会将其转换为绝对路径保存。
-- `doctor` 只读取配置中的绝对路径，绝不按当前目录猜测知识库；配置缺失或无效时会报出配置文件路径和修复命令。
+- `doctor` 只读取配置中的绝对路径，绝不按当前目录猜测知识库；配置缺失、无效或遇宿主沙箱权限受限（`PermissionError`）时，会报出配置文件路径、沙箱提示及修复命令。
 - 测试或隔离可用环境变量 `KB_CONFIG` 覆盖配置文件位置：`export KB_CONFIG="/临时目录/kb-config.json"`。
 - `--json` 模式只输出一个对象：`doctor` 固定字段为 `ok`、`config`、`vault`、`checks`、`error`；`set-vault` 固定字段为 `ok`、`config`、`content`、`written`、`error`（失败时 `error` 给出中文原因）。
 
@@ -126,6 +124,17 @@ python3 -B <plugin-root>/scripts/kb.py save apply /临时目录/kb-save-草稿 -
 
 - `preview` 先替换 `aliases.json` 代号并脱敏，再在保留 git 历史的临时副本上执行全量校验，输出新增/修改文件、unified diff、替换数与 16 位指纹；`apply` 复验指纹（HEAD、工作区状态、草稿原文或替换结果变化均失效）后原子替换、仅暂存本次文件并本地提交 `save: <标题>`（不 push）。
 - `--json`：`preview` 为 `{ok, fingerprint, created, modified, diff, replaced_aliases, findings}`；`apply` 为 `{ok, commit, created, modified, findings}`。退出码：`0` 成功，`1` 校验/脱敏/写入/提交失败，`2` 用法或配置错误，`3` 指纹不匹配（脏工作区拒绝为 `1`）。
+
+### 显式门禁自动沉淀（`config set-auto-save` / `save auto`）
+
+```bash
+python3 -B <plugin-root>/scripts/kb.py config set-auto-save --enabled true --confirm [--json]
+python3 -B <plugin-root>/scripts/kb.py save auto /临时目录/kb-save-草稿 [--json]
+```
+
+- 默认 `auto_save: false`，未开启时 `save auto` 返回 `mode: "disabled"`、退出码 `2` 且不写入不暂存。
+- 开启后依次执行五道硬门禁（`auto_saved: true` 在门禁 1 之前注入，以一并经过脱敏与契约校验）：脱敏命中硬拒绝（`exit 1`，绝不暂存）→ 脏工作区或存在 `.kb-pending.json` 静默暂存至 `${KB_STATE_DIR:-~/.local/state/kb}/staged-drafts/`（`mode: "staged"`，`exit 0`）→ 临时克隆全量契约校验失败硬拒绝（`exit 1`）→ 修改已有非 `project` `wiki/` 页或新建 `superseded` 页静默暂存 → 提交前 `vault_lock` 内状态未变化则原子写入并提交 `auto-save: <标题>`。
+- `--json` 输出 `{ok, mode, commit, created, modified, replaced_aliases, staged_id, staged_dir, reasons, findings}`。
 
 ### 提交失败恢复（`commit-pending`）
 

@@ -33,11 +33,11 @@
 
 | Claude Code | Codex | Antigravity (AGY) |
 |---|---|---|
-| `claude plugin marketplace add haigeerlab/kb-plugin` | `codex plugin marketplace add haigeerlab/kb-plugin --ref v0.1.5` | `agy plugin install <local-clone>/plugins/kb` |
+| `claude plugin marketplace add haigeerlab/kb-plugin` | `codex plugin marketplace add haigeerlab/kb-plugin --ref v0.1.6` | `agy plugin install <local-clone>/plugins/kb` |
 | `claude plugin install kb@kb-marketplace` | `codex plugin add kb@kb-marketplace` | Or link/copy `plugins/kb` to `~/.gemini/config/plugins/kb` |
 | Open a new session to use `/kb:*` | Installation copies into a cache; rerun `codex plugin add` after source edits | Natively loads `plugins/kb/.antigravity-plugin/plugin.json`, `skills/`, and `scripts/` |
 
-> For local-clone installation, cache refreshing, and full uninstallation steps, see the [CLI and Operations Reference](docs/cli-reference.en.md).
+> For local-clone installation, cache refreshing, and full uninstallation steps, see the [CLI and Operations Reference](docs/cli-reference.md) (in Chinese).
 
 ## 1-minute quick start & example interaction
 
@@ -102,15 +102,16 @@ Assistant: Committed locally as `save: SQLite WAL fails in read-only sandbox` (n
 - **Local config directory**: `~/.config/kb/config.json` stores the vault's absolute path (override with `KB_CONFIG` for isolated testing); run `kb.py config init-redaction --confirm` to scaffold `0600` rule templates.
 - **Preview-then-confirm & JSON mode**: `set-vault`, `init`, `save`, `compile`, and `lint fix` output a preview and 16-char fingerprint first, applying atomically and committing locally (never pushing) only with explicit `--confirm`; all core commands support `--json`.
 - **Git identity prerequisite**: If `user.useConfigOnly = true` and `includeIf` are enabled globally, keep your vault under a covered directory (e.g., `~/projects/`) so local commits succeed.
-- **Uninstalling**: Uninstalling the plugin (`claude plugin uninstall kb@kb-marketplace`, `codex plugin remove kb@kb-marketplace`, `agy plugin uninstall kb`) **never deletes your vault or `~/.config/kb/config.json`**; see [CLI and Operations Reference](docs/cli-reference.en.md#uninstall) for full commands.
+- **Uninstalling**: Uninstalling the plugin (`claude plugin uninstall kb@kb-marketplace`, `codex plugin remove kb@kb-marketplace`, `agy plugin uninstall kb`) **never deletes your vault or `~/.config/kb/config.json`**; see [CLI and Operations Reference](docs/cli-reference.md#卸载) (in Chinese) for full commands.
 
 ## Further documentation & contributing
 
-- **Full CLI flags, JSON schemas, redaction rules, candidate queue, and lint specs**: [CLI and Operations Reference](docs/cli-reference.en.md) ([简体中文](docs/cli-reference.md))
+- **Core design & specs (in Chinese)**: [PRD](docs/PRD.md) · [Architecture](docs/ARCHITECTURE.md) · [Glossary](docs/GLOSSARY.md) · [Flows & States](docs/FLOWS-AND-STATES.md) · [ADRs](docs/decisions/README.md)
+- **Full CLI flags, JSON schemas, redaction rules, candidate queue, and lint specs**: [CLI and Operations Reference](docs/cli-reference.md) (in Chinese)
 - **Built-in plugin references & external contract**: [Setup & doctor guide](plugins/kb/references/setup-and-doctor.md) · [Interface contract (`interface.json`)](plugins/kb/references/interface.md) (in Chinese)
 - **Contributing & validation**: [Contributing guide](CONTRIBUTING.en.md) ([简体中文](CONTRIBUTING.md)) · [Security policy](SECURITY.md) · [Changelog](CHANGELOG.md)
 
-> **Reader scope note**: End users only need this page, `docs/`, and `plugins/kb/references/`; `spec/` and `tasks/` are internal development specs and historical archives.
+> **Reader scope note**: End users only need this page, `docs/`, and `plugins/kb/references/`; `spec/` holds active internal module contracts.
 
 ## License
 
