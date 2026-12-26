@@ -179,8 +179,10 @@ python3 -B <plugin-root>/scripts/kb.py compile apply /临时目录/编译草稿 
 
 ### 会话结束自动记候选（`SessionEnd` & `capture`）
 
-- `plugins/kb/hooks/hooks.json` **仅用于 Claude Code**（所有结束原因触发，`claude -p` 与 `/clear` 已实测）；Codex 不采集；AGY 无 `SessionEnd` 事件，跳过采集。
-- 采集只记会话 ID、记录路径、工作目录与结束原因进本机队列，**不记录对话内容**、不调模型、不联网。默认 `session_capture: true`、`capture_min_user_messages: 2`（仅计非 meta/子代理纯用户文字，达阈值即止读）、`capture_ignore_dirs: []`（按完整路径分量匹配）。
+`capture status` 的文本和 JSON（`notice`）都说明采集范围。**`session_capture` 和 `delegate_capture` 相互独立，默认都开启。** 采集不调模型、不联网、不写入知识库。正式入库默认须预览确认。`auto_save` 默认关闭，显式开启后低风险新增页仍须通过上述五道门禁。
+
+- 普通会话自动采集仅支持 Claude Code（`claude -p` 与 `/clear` 已实测）。本机队列只记会话指针（会话 ID、记录路径、工作目录与结束原因），不记录对话内容。默认 `capture_min_user_messages: 2`（只计用户文字，排除 meta 和子代理消息，达阈值即止读）。
+- `kb.py config set-capture --enabled false --confirm` 只关闭普通会话采集。`capture_ignore_dirs: []` 按完整路径分量匹配，只适用于普通会话。关闭普通会话采集、命中排除目录或没有可用会话记录时，若宿主调用了 hook，仍可能扫描 Delegate。例如收到 Codex 的 `transcript_path: null` 事件时会跳过普通会话，随后仍检查 `delegate_capture`。
 - hook 始终静默退出 `0`（超时 5 秒），异常写 `${KB_STATE_DIR:-~/.local/state/kb}/capture.log`（超 1MB 自动截半）。
 
 ```bash
@@ -188,15 +190,15 @@ python3 -B <plugin-root>/scripts/kb.py capture status [--json]
 python3 -B <plugin-root>/scripts/kb.py config set-capture --enabled true --min-user-messages 3 --ignore-dir /项目/排除目录 --confirm
 ```
 
-### `delegate` 执行经验只读回流
+### Delegate 原结果与本机候选快照
 
-Claude Code `SessionEnd` hook 及手动 `scan-delegate` 会**只读**扫描 `${KB_DELEGATE_DIR:-${TMPDIR:-/tmp}/delegate}` 中的 `schema: 1`、`kind` 为 `run`/`resume`/`continue`、状态为 `done`/`failed`/`timeout`/`unmarked`/`unreaped`/`empty` 的公开结果（同一 `chainRoot` 取最后结束的 run；短于 `delegate_min_answer_bytes` 默认 200 字节且全成功则跳过），写入 `${KB_STATE_DIR:-~/.local/state/kb}/delegate/<runId>.json`（失败命令截断 300 字、答复截断 20000 字）并标 `source: delegate` 入队：
+- `SessionEnd` hook 和手动 `scan-delegate` 都受 `delegate_capture` 控制。KB **只读**扫描 `${KB_DELEGATE_DIR:-${TMPDIR:-/tmp}/delegate}` 中的公开结果，排除 `review`。仅收集 `schema: 1`、`kind` 为 `run`/`resume`/`continue`、状态为 `done`/`failed`/`timeout`/`unmarked`/`unreaped`/`empty` 的结果。同一 `chainRoot` 取最后结束的 run。答复短于 `delegate_min_answer_bytes`（默认 200 字节，设为 `0` 取消短答复过滤）且命令全成功则跳过。
+- KB 在 `${KB_STATE_DIR:-~/.local/state/kb}/delegate/<runId>.json` **另存本机候选快照**，以 `source: delegate` 入队。快照可含答复（最多 20000 字）、失败命令（每条最多 300 字）及仓库、变更文件、执行状态等元数据。
+- 在 `config.json` 设置 `"delegate_capture": false` 可停止后续扫描。关闭采集或将 Delegate 队列候选标为 `compiled` 或 `dropped` 都不会删除历史快照。
 
 ```bash
 python3 -B <plugin-root>/scripts/kb.py candidates scan-delegate [--json]
 ```
-
-可在 `config.json` 配置 `"delegate_capture": true` 与 `"delegate_min_answer_bytes": 200`（`0` 表示不按短答复过滤）。
 
 ## 检索与体检细则（`ask` / `lint`）
 

@@ -8,11 +8,13 @@
 
 - **Good fit**: Solo developers building a cross-project personal vault of pitfalls, architecture decisions (ADRs), and tech notes where every claim is verified against `Raw:` excerpts and labeled `current`, `outdated`, or `disputed`.
 - **Not needed**: Shared multi-user team wikis, or workflows that want unreviewed background edits directly into wiki pages.
-- **Host differences**: All four core skills (`/kb:ask`, `/kb:save`, `/kb:compile`, `/kb:lint`) work identically across the three hosts. **Automatic `SessionEnd` candidate capture supports Claude Code only**; Codex and AGY skip the hook and use `/kb:save` or `/kb:compile` directly.
+- All three hosts support `/kb:ask`, `/kb:save`, `/kb:compile`, and `/kb:lint`. **Automatic `SessionEnd` capture of ordinary sessions supports Claude Code only**. On Codex and AGY, use `/kb:save` or `/kb:compile` directly.
 
 ### Design principles & vault layout
 
-- **Low-friction capture, strict publishing**: Auto-capture records only local session pointers—never full transcripts. Writing to `wiki/` always runs redaction, contract checks, and requires your preview confirmation.
+- **`session_capture` and `delegate_capture` are independent and both default to on.** Check them with `kb.py capture status`. KB queues only local pointers for ordinary sessions without copying transcript content. `kb.py config set-capture --enabled false --confirm` and `capture_ignore_dirs` apply only to ordinary sessions. When invoked, the hook may still scan Delegate results even if session capture is off, the directory is excluded, or no transcript is available.
+- **KB reads Delegate results without modifying them.** It skips `review` and saves separate local candidate snapshots that may include the answer (up to 20,000 characters), failed commands (up to 300 characters each), and metadata. Set `"delegate_capture": false` in `config.json` to stop future scans. Existing snapshots remain when you disable capture or mark a Delegate candidate as `compiled` or `dropped`.
+- **Capture leaves the vault untouched.** By default, publishing requires redaction, contract checks, and preview confirmation. `auto_save` is off by default. Once you enable it, `kb.py save auto` can publish low-risk new pages and update related project pages after all five checks pass.
 - **Verbatim provenance**: Key claims inside `wiki/` pages must exist verbatim in the `inbox/` or `raw/` source referenced by `Raw:`; committed originals are `immutable`.
 - **Never silently overwrite history**: Superseded or contested claims stay wrapped in `outdated` / `disputed` annotation blocks so `/kb:ask` prioritizes current answers.
 
@@ -41,7 +43,7 @@
 
 ## 1-minute quick start & example interaction
 
-**Step 1: Point `kb` to an existing vault directory and initialize its skeleton** (`<plugin-root>` is your installed `plugins/kb` path; writes always preview first and require `--confirm`):
+**Step 1: Point `kb` to an existing vault directory and initialize its skeleton** (`<plugin-root>` is your installed `plugins/kb` path, and you can preview setup and initialization by omitting `--confirm`):
 
 ```bash
 python3 -B <plugin-root>/scripts/kb.py config set-vault /absolute/path/kb --confirm
@@ -88,7 +90,7 @@ Assistant: Committed locally as `save: SQLite WAL fails in read-only sandbox` (n
 ## Position in the haigeerlab AI Harness
 
 - **Standalone ready**: `kb` has zero required runtime dependencies on any other plugin and works independently in any repo.
-- **Role in the Harness**: Serves as **Slot 0 (pre-work pitfall lookup)** and **Slot 4 (post-work knowledge capture)** in the [autopilot-hub](https://github.com/haigeerlab/autopilot-hub) 5-slot workflow. At Claude Code `SessionEnd`, it also performs **read-only collection** of [delegate-plugin](https://github.com/haigeerlab/delegate-plugin) result files into the compile queue without mutating `delegate` state.
+- **Role in the Harness**: Serves as **Slot 0 (pre-work pitfall lookup)** and **Slot 4 (post-work knowledge capture)** in the [autopilot-hub](https://github.com/haigeerlab/autopilot-hub) 5-slot workflow. KB can read [delegate-plugin](https://github.com/haigeerlab/delegate-plugin) results without modifying them and save local snapshots for compilation.
 - **Sibling repositories**:
   - [autopilot-hub](https://github.com/haigeerlab/autopilot-hub) (Governance core: single-file setup, gates, and `solo-release`)
   - [delegate-plugin](https://github.com/haigeerlab/delegate-plugin) (Slot 3: cross-vendor read-only review & scoped delegation)
@@ -100,7 +102,7 @@ Assistant: Committed locally as `save: SQLite WAL fails in read-only sandbox` (n
 
 - **Built-in redaction & privacy boundary**: Every `save` / `compile` scans drafts for secrets, IPv4s, internal hostnames, emails, and your local `blocklist.txt`, and substitutes project codenames from `aliases.json`. Both sensitive config files stay locally under `~/.config/kb/` and are never committed to your vault.
 - **Local config directory**: `~/.config/kb/config.json` stores the vault's absolute path (override with `KB_CONFIG` for isolated testing); run `kb.py config init-redaction --confirm` to scaffold `0600` rule templates.
-- **Preview-then-confirm & JSON mode**: `set-vault`, `init`, `save`, `compile`, and `lint fix` output a preview and 16-char fingerprint first, applying atomically and committing locally (never pushing) only with explicit `--confirm`; all core commands support `--json`.
+- **Preview-then-confirm & JSON mode**: By default, `set-vault`, `init`, `save`, `compile`, and `lint fix` require `--confirm` to apply changes. `save auto` requires `auto_save: true`. All core commands support `--json`.
 - **Git identity prerequisite**: If `user.useConfigOnly = true` and `includeIf` are enabled globally, keep your vault under a covered directory (e.g., `~/projects/`) so local commits succeed.
 - **Uninstalling**: Uninstalling the plugin (`claude plugin uninstall kb@kb-marketplace`, `codex plugin remove kb@kb-marketplace`, `agy plugin uninstall kb`) **never deletes your vault or `~/.config/kb/config.json`**; see [CLI and Operations Reference](docs/cli-reference.md#卸载) (in Chinese) for full commands.
 

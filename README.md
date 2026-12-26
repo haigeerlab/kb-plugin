@@ -8,11 +8,13 @@
 
 - **适合**：单人跨项目沉淀技术踩坑、架构决策（ADR）与工具用法，要求每条结论带 `Raw:` 出处核对，并区分现行（`current`）、已过时（`outdated`）与争议（`disputed`）结论。
 - **不适合**：团队多人实时协同知识库，或期望不经过预览确认就自动改写 Wiki 正文的场景。
-- **宿主差异**：四个核心 Skill（`/kb:ask`、`/kb:save`、`/kb:compile`、`/kb:lint`）在三宿主完全一致；**`SessionEnd` 会话结束自动记候选仅支持 Claude Code**，Codex 与 AGY 不触发该 hook，直接用 `/kb:save` 或 `/kb:compile` 即可。
+- 三个宿主都支持 `/kb:ask`、`/kb:save`、`/kb:compile` 和 `/kb:lint`。**普通会话的 `SessionEnd` 自动采集仅支持 Claude Code**。Codex 和 AGY 可直接用 `/kb:save` 或 `/kb:compile`。
 
 ### 核心设计原则与知识库结构
 
-- **采集宽松、入库严格**：自动采集只在本机队列记下会话指针，不复制对话全文；写入 `wiki/` 前必须经脱敏扫描、全量契约检查并由你预览确认。
+- **`session_capture` 与 `delegate_capture` 相互独立，默认都开启**。用 `kb.py capture status` 查看。普通会话只记本机指针，不复制对话内容。`kb.py config set-capture --enabled false --confirm` 和 `capture_ignore_dirs` 只影响普通会话。即使关闭会话采集、命中排除目录或没有可用会话记录，hook 被调用后仍可能扫描 Delegate。
+- **Delegate 原结果只读**。KB 排除 `review`，另存本机候选快照，可含答复（最多 20000 字）、失败命令（每条最多 300 字）和元数据。在 `config.json` 设置 `"delegate_capture": false` 可停止后续扫描。关闭采集或将 Delegate 候选标为 `compiled` 或 `dropped` 都不删除历史快照。
+- **采集不写入知识库**。正式入库默认须经脱敏、契约检查和预览确认。`auto_save` 默认关闭，显式开启后，`kb.py save auto` 可在通过五道门禁后写入低风险新增页并更新相关项目页。
 - **出处逐字可核对**：`wiki/` 页内的承重事实须在 `Raw:` 指向的 `inbox/` 或 `raw/` 原文中逐字存在；已提交原文受 `immutable` 保护。
 - **不删旧结论**：被推翻或存疑的内容保留在 `outdated` / `disputed` 标注块中，`/kb:ask` 优先展示现行结论。
 
@@ -41,7 +43,7 @@
 
 ## 1 分钟快速上手与交互效果
 
-**第一步：指向一个已存在的知识库目录并初始化骨架**（`<plugin-root>` 为已安装的 `plugins/kb` 目录，所有写操作均先预览再加 `--confirm`）：
+**第一步：指向一个已存在的知识库目录并初始化骨架**（`<plugin-root>` 为已安装的 `plugins/kb` 目录，配置和初始化可先省略 `--confirm` 预览）：
 
 ```bash
 python3 -B <plugin-root>/scripts/kb.py config set-vault /绝对路径/kb --confirm
@@ -88,7 +90,7 @@ python3 -B <plugin-root>/scripts/kb.py doctor
 ## 在 haigeerlab AI Harness 中的联动
 
 - **可完全独立安装使用**：`kb` 对其他任何插件零强制依赖，单装即可在任意项目里查坑与记笔记。
-- **在 Harness 中的位置**：担任 [autopilot-hub](https://github.com/haigeerlab/autopilot-hub) 5 槽位流水线的**槽位 0（摸底查旧坑）**与**槽位 4（收尾沉淀经验）**；同时在 Claude Code 会话结束时**只读采集** [delegate-plugin](https://github.com/haigeerlab/delegate-plugin) 的结果文件作为待编译候选，绝不修改 `delegate` 状态。
+- **在 Harness 中的位置**：担任 [autopilot-hub](https://github.com/haigeerlab/autopilot-hub) 5 槽位流水线的**槽位 0（摸底查旧坑）**与**槽位 4（收尾沉淀经验）**。KB 可只读扫描 [delegate-plugin](https://github.com/haigeerlab/delegate-plugin) 的结果，在本机另存待编译快照。
 - **同生态兄弟仓**：
   - [autopilot-hub](https://github.com/haigeerlab/autopilot-hub)（治理中枢：单文件接入、门禁与发版驱动）
   - [delegate-plugin](https://github.com/haigeerlab/delegate-plugin)（槽位 3：异厂商只读审查与通用委托）
