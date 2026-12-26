@@ -107,6 +107,24 @@ class CaptureTests(unittest.TestCase):
         for text in ('开启', '阈值', '排除目录', '待处理', '不记录会话内容', 'config set-capture --enabled false'):
             self.assertIn(text, result.stdout)
 
+    def test_status_explains_independent_delegate_capture_in_text_and_json(self):
+        self.write_config({'session_capture': False, 'capture_ignore_dirs': [str(self.base)]})
+        result = self.run_cli('capture', 'status', '--json')
+        self.assertEqual(result.returncode, 0, result)
+        data = json.loads(result.stdout)
+        self.assertFalse(data['session_capture'])
+        self.assertTrue(data['delegate_capture'])
+        result = self.run_cli('capture', 'status')
+        self.assertEqual(result.returncode, 0, result)
+        self.assertIn(data['notice'], result.stdout)
+        for text in ('独立', '默认开启', 'capture_ignore_dirs 只适用于普通会话', '仍可能扫描 Delegate',
+                     '只读', '本机候选快照', '答复', '失败命令', '元数据', 'review', 'delegate_capture: false',
+                     'compiled', 'dropped', '不删除历史快照', 'auto_save 默认关闭'):
+            self.assertIn(text, data['notice'])
+        self.assertIn('普通会话采集：关闭', result.stdout)
+        self.assertIn('普通会话排除目录：' + str(self.base), result.stdout)
+        self.assertIn('delegate_capture：开启', result.stdout)
+
     def test_bad_inputs_are_silent_and_logged(self):
         for stdin in ('', '{broken', '{}', '[]', 'null', json.dumps(dict(self.event, transcript_path='/nonexistent/session'))):
             with self.subTest(stdin=stdin):

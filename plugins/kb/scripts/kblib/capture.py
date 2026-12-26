@@ -98,15 +98,21 @@ def status(environ=os.environ):
     return {'ok': True, **settings, **scan_status(environ),
             'pending': sum(record is not None and record['status'] == 'pending' for _, record in rows),
             'corrupt_lines': corrupt, 'log': str(path), 'log_tail': tail,
-            'notice': '会话采集只记录会话 ID、记录路径、工作目录与结束原因，不记录会话内容。'
-                      '关闭会话采集：kb.py config set-capture --enabled false --confirm。'
-                      'delegate 另存本机答复快照；关闭请在配置中设置 delegate_capture: false。'}
+            'notice': 'session_capture 与 delegate_capture 相互独立，均默认开启。capture_ignore_dirs 只适用于普通会话。\n'
+                      '普通会话只记录指针（会话 ID、记录路径、工作目录与结束原因），不记录会话内容。\n'
+                      '关闭会话采集：kb.py config set-capture --enabled false --confirm。\n'
+                      '即使关闭会话采集、命中排除目录或没有可用会话记录，hook 被调用后仍可能扫描 Delegate。\n'
+                      'KB 只读 Delegate 原结果（排除 review），另存本机候选快照，可含答复（最多 20000 字）、'
+                      '失败命令（每条最多 300 字）和元数据。\n'
+                      '停止后续扫描请在配置中设置 delegate_capture: false。关闭采集或将 Delegate 候选标为 '
+                      'compiled 或 dropped 都不删除历史快照。\n'
+                      '采集不写入知识库。auto_save 默认关闭，显式开启后低风险新增页仍须通过五道门禁。'}
 
 
 def print_status(result):
-    print('会话结束采集：' + ('开启' if result['session_capture'] else '关闭'))
+    print('普通会话采集：' + ('开启' if result['session_capture'] else '关闭'))
     print(f"用户消息阈值：{result['capture_min_user_messages']}")
-    print('排除目录：' + ('、'.join(result['capture_ignore_dirs']) or '无'))
+    print('普通会话排除目录：' + ('、'.join(result['capture_ignore_dirs']) or '无'))
     print('delegate_capture：' + ('开启' if result['delegate_capture'] else '关闭'))
     print(f"delegate_min_answer_bytes：{result['delegate_min_answer_bytes']}")
     print(f"delegate 最近扫描：{result['delegate_last_scan_at'] or '暂无'}；"
